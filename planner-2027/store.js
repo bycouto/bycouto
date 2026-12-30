@@ -17,10 +17,14 @@ const Store = (() => {
   /* compactação: pontos viram diferenças inteiras (1/20 px), depois gzip */
   const pack = its => JSON.stringify(its.map(i => { if (!i.p) return i; let a = 0, b = 0, c = 0; return { ...i, p: i.p.map((v, n) => { const m = n % 3, q = Math.round(v * (m === 2 ? 50 : 20)); let d; if (!m) { d = q - a; a = q; } else if (m === 1) { d = q - b; b = q; } else { d = q - c; c = q; } return d; }) }; }));
   const unpack = s => JSON.parse(s).map(i => { if (!i.p) return i; const o = [0, 0, 0]; return { ...i, p: i.p.map((d, n) => (o[n % 3] += d) / (n % 3 === 2 ? 50 : 20)) }; });
-  const canZip = typeof CompressionStream === 'function';
-  async function enc(its) { const s = pack(its); if (!canZip) return [s, 0];
-    const u = new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return [btoa(b), 1]; }
-  async function dec(s, z) { if (!z) return unpack(s); const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return unpack(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
+  // Safari antes do 16.4 (iPadOS 15) não tem CompressionStream: usa a biblioteca fflate, carregada só nesse caso
+  const native = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function'; let libP;
+  const lib = () => libP ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fflate.js'; s.onload = () => ok(self.fflate); s.onerror = () => { libP = null; no({ code: 'unavailable' }); }; document.head.append(s); });
+  const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new T('gzip'))).arrayBuffer());
+  const gz = async u => native ? pipe(u, CompressionStream) : (await lib()).gzipSync(u);
+  const gunz = async u => native ? pipe(u, DecompressionStream) : (await lib()).gunzipSync(u);
+  async function enc(its) { const u = await gz(new TextEncoder().encode(pack(its))); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return [btoa(b), 1]; }
+  async function dec(s, z) { if (!z) return unpack(s); const u = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return unpack(new TextDecoder().decode(await gunz(u))); }
 
   const key = i => JSON.stringify(i.p ? [i.k, i.c, i.w, i.p.length, Math.round(i.p[0]), Math.round(i.p[1]), Math.round(i.p[i.p.length - 3]), Math.round(i.p[i.p.length - 2])] : i);
   const union = (a, b) => { const s = new Set(a.map(key)); return [...a, ...b.filter(i => !s.has(key(i)))]; };   // nunca descarta escrita

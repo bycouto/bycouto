@@ -73,13 +73,19 @@ function draw(c, it) {
   c.fillStyle = it.c; c.font = `${it.w}px -apple-system,system-ui,sans-serif`; c.textBaseline = 'top';
   it.v.split('\n').forEach((l, n) => c.fillText(l, it.x, it.y + n * it.w * 1.3 + it.w * .15));
 }
-function render() {
+let drawn = null, cost = 0;                 // última vista desenhada e quanto tempo levou
+function render(moving) {
+  if (moving === true && cost > 9 && drawn) {   // iPad antigo ou página cheia: move a imagem pronta e redesenha ao soltar
+    const k = view.s / drawn.s; pageEl.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
+    ink.style.transform = `translate(${view.x - drawn.x * k}px,${view.y - drawn.y * k}px) scale(${k})`; wipe(lctx); return drawSel();
+  }
+  const t0 = performance.now(); ink.style.transform = ''; drawn = { ...view };
   pageEl.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
   wipe(ictx); ictx.save(); ictx.beginPath(); ictx.rect(0, 0, W, H); ictx.clip();
   for (const it of items) if (it !== editing?.it) draw(ictx, it);
-  ictx.restore(); wipe(lctx); drawSel();
+  ictx.restore(); cost = performance.now() - t0; wipe(lctx); drawSel();
 }
-let raf = 0; const later = () => { raf ||= requestAnimationFrame(() => { raf = 0; render(); }); };
+let raf = 0; const later = () => { raf ||= requestAnimationFrame(() => { raf = 0; render(!!act && (act.t === 'pan' || act.t === 'pinch')); }); };
 function clampView() {
   view.s = Math.min(fit * 6, Math.max(fit, view.s)); const w = W * view.s, h = H * view.s;
   view.x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, view.x));
@@ -91,7 +97,7 @@ const side = x => { const r = vw - W * view.s; return x <= r + 2 ? 1 : x >= -2 ?
 function settle(k) { view.s = rest; view.x = (vw - W * rest) * k; view.y = 0; clampView(); }
 let anim = 0;
 function slide(k) { const x0 = view.x, x1 = (vw - W * view.s) * k, t0 = performance.now(), d = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 200, my = ++anim;
-  const f = t => { if (my !== anim) return; const u = Math.min(1, Math.max(0, (t - t0) / d)); view.x = x0 + (x1 - x0) * (1 - (1 - u) ** 3); render(); if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  const f = t => { if (my !== anim) return; const u = Math.min(1, Math.max(0, (t - t0) / d)); view.x = x0 + (x1 - x0) * (1 - (1 - u) ** 3); render(u < 1); if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 function resize() {
   const was = atRest(), mid = (vw / 2 - view.x) / view.s / W; vw = stage.clientWidth; vh = stage.clientHeight; if (!vw || !vh) return;
   anim++; dpr = Math.min(3, devicePixelRatio || 1);
@@ -103,7 +109,9 @@ function resize() {
 $('fit').onclick = () => { commitText(); S.half = !S.half; saveS(); view.s = rest; resize(); toast(S.half ? 'Meia página: deslize para ver a outra metade' : 'Página inteira', 2200); };
 
 /* ---------- histórico e páginas ---------- */
-function commit(next) { undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; persist(); render(); drawBar(); }
+function commit(next) { const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; persist();
+  if (add) { ictx.save(); ictx.beginPath(); ictx.rect(0, 0, W, H); ictx.clip(); draw(ictx, next[next.length - 1]); ictx.restore(); wipe(lctx); } else render();   // traço novo: não redesenha a página toda
+  drawBar(); }
 const persist = () => Store.save(order[cur].id, items);
 const saveOrder = () => Store.save('order', order.slice());
 $('undo').onclick = () => { commitText(); if (!undo.length) return; clearSel(); redo.push(items); items = undo.pop(); persist(); render(); drawBar(); };
@@ -232,8 +240,9 @@ stage.addEventListener('pointermove', e => {
 });
 function up(e) {
   ptr.delete(e.pointerId); const a = act; if (!a) return;
-  if (a.t === 'pinch') { if (!ptr.size) act = null; return; }
+  if (a.t === 'pinch') { if (!ptr.size) { act = null; later(); } return; }
   if (e.pointerId !== a.id) return; act = null;
+  if (a.t === 'pan' && a.moved) later();
   if (a.pen) lastPen = e.timeStamp; else if (a.t === 'pan' && a.palm) return;
   const tap = !a.moved && e.timeStamp - a.t0 < 500;
   if (e.type === 'pointercancel') { if (a.before) items = a.before; if (a.orig) sel = a.orig; return later(); }
@@ -275,6 +284,8 @@ $('save').onclick = async () => { $('pop').hidden = true; const d = new Date(), 
   toast('Preparando o backup…', 9000); let text; try { text = JSON.stringify(await dump()); } catch { return toast('Sem conexão para juntar todas as páginas. Tente de novo'); }
   const dl = window.claude?.use && await claude.use('downloads');
   if (dl) { try { await dl.save({ filename: n, data: text }); toast('Backup salvo'); } catch { toast('O backup não foi salvo'); } return; }
+  const f = new File([text], n, { type: 'application/json' }), ft = new File([text], n + '.txt', { type: 'text/plain' }), sh = [f, ft].find(q => navigator.canShare?.({ files: [q] }));
+  if (sh) { try { await navigator.share({ files: [sh] }); return toast('Backup salvo'); } catch (e) { if (e.name === 'AbortError') return toast('O backup não foi salvo'); } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); toast('Backup salvo'); };
 $('load').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; $('pop').hidden = true; if (!f) return; let d;
