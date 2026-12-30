@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner 2027</title>
+<meta name="claude:search" content="Planner 2027 para escrever à mão no iPad com Apple Pencil, no estilo de um caderno digital. Tem menu e abas de meses clicáveis, caneta, marca-texto, borracha, laço, texto, zoom e páginas duplicáveis.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planner 2027">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar">
+  <div class="grp">
+    <button id="back" aria-label="Voltar à página anterior"></button>
+    <button id="prev" aria-label="Página anterior"></button>
+    <button id="next" aria-label="Próxima página"></button>
+    <button id="menu" aria-label="Ir para o menu do planner"></button>
+    <button id="grid" aria-label="Ver todas as páginas"></button>
+  </div>
+  <div class="grp" id="tools" role="group" aria-label="Ferramentas">
+    <button data-tool="pen" aria-label="Caneta"></button>
+    <button data-tool="mark" aria-label="Marca-texto"></button>
+    <button data-tool="erase" aria-label="Borracha"></button>
+    <button data-tool="lasso" aria-label="Laço: selecionar e mover"></button>
+    <button data-tool="text" aria-label="Texto digitado"></button>
+  </div>
+  <div class="grp" id="style"><div id="colors"></div><div id="sizes"></div></div>
+  <div class="grp">
+    <button id="fit" aria-label="Alternar entre meia página e página inteira"></button>
+    <button id="undo" aria-label="Desfazer"></button>
+    <button id="redo" aria-label="Refazer"></button>
+    <button id="more" aria-label="Mais opções" aria-haspopup="true"></button>
+  </div>
+</header>
+<nav id="months" aria-label="Meses"></nav>
+<main id="stage">
+  <div id="page"><img id="bg" alt="" draggable="false"></div>
+  <canvas id="ink"></canvas><canvas id="live"></canvas>
+  <div id="sel" hidden><button id="selDel">Apagar</button><button id="selDup">Duplicar</button><button id="selCol">Aplicar cor</button></div>
+  <p id="toast" role="status"></p>
+</main>
+<div id="pop" hidden>
+  <p id="where"></p><p id="state"></p>
+  <button id="dup">Duplicar esta página em branco</button>
+  <button id="delp">Excluir esta cópia</button>
+  <button id="clear">Limpar a escrita da página</button>
+  <label><input type="checkbox" id="finger"> Escrever com o dedo</label>
+  <button id="save">Salvar backup</button>
+  <button id="load">Restaurar backup</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<section id="over" hidden aria-label="Todas as páginas"><div id="overTop"><h1>Páginas</h1><button id="overX">Fechar</button></div><div id="thumbs"></div></section>
+<dialog id="dlg"><p></p><div><button value="n">Cancelar</button><button value="y" class="go">Confirmar</button></div></dialog>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

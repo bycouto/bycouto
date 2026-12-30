@@ -1,1 +1,6 @@
 saida/
+
+# Arte do planner e dados gerados do Canva: fora do repositório, que é público
+planner-2027/pages/
+planner-2027/planner.json
+planner-2027/icon-*.png
