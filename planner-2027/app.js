@@ -308,6 +308,6 @@ $('overX').onclick = () => { $('over').hidden = true; };
   cur = Math.max(0, order.findIndex(o => o.id === S.last)); await go(cur, false);
   Store.on(refresh, s => { if (s === 'full') toast(STATE.full, 6000); $('state').textContent = STATE[s]; }); Store.connect().catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
 })().catch(e => { console.error(e); toast('Não foi possível abrir o planner'); });
 }
