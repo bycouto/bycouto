@@ -5,7 +5,7 @@
    espaços alternados: o cabeçalho só muda depois que todos os pedaços novos chegaram. */
 const Store = (() => {
   const mem = new Map(), heads = new Map(), queue = new Set(), seen = new Set();
-  let dev = '', idb = null, col = null, chunks = null, timer = 0, busy = false, wait = 0, onRemote = () => {}, onState = () => {}, state = 'local';
+  const local = new Set(); let lt = 0, dev = '', idb = null, col = null, chunks = null, timer = 0, busy = false, wait = 0, onRemote = () => {}, onState = () => {}, state = 'local';
   const setState = s => { if (s !== state) { state = s; onState(s); } };
   const ready = new Promise(ok => { try { const r = indexedDB.open('planner-2027', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { idb = r.result; ok(); }; r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
@@ -56,9 +56,10 @@ const Store = (() => {
     catch (e) { setState(e?.code === 'quota_exceeded' ? 'full' : 'local'); wait = Math.min(60000, wait * 2 || 4000); timer = setTimeout(flush, wait); }
     busy = false; if (queue.size && !timer) timer = setTimeout(flush, 800);
   }
-  async function save(id, items) { const r = mem.get('page:' + id) || await get('page:' + id); await put('page:' + id, { items, rev: Date.now(), base: r?.base || 0, dirty: true }); later(id); }
+  async function save(id, items) { const r = mem.get('page:' + id) || await get('page:' + id); mem.set('page:' + id, { ...r, items, rev: Date.now(), base: r?.base || 0, dirty: true }); local.add('page:' + id); clearTimeout(lt); lt = setTimeout(writeLocal, 350); later(id); }
+  function writeLocal() { clearTimeout(lt); for (const k of local) { local.delete(k); if (mem.has(k)) put(k, mem.get(k)); } }
   function later(id) { queue.add(id); if (col && !wait) { clearTimeout(timer); timer = setTimeout(flush, 1200); } }
-  async function remove(id) { queue.delete(id); const h = heads.get(id); heads.delete(id); await del('page:' + id); if (!col) return; try { await col.doc(id).delete(); if (h?.slot) for (const s of [h.slot.slice(0, -1) + '0', h.slot.slice(0, -1) + '1']) for (let k = 0; k < h.n + 1; k++) await chunks.doc(`${id}-${s}-${k}`).delete(); } catch {} }
+  async function remove(id) { queue.delete(id); local.delete('page:' + id); const h = heads.get(id); heads.delete(id); await del('page:' + id); if (!col) return; try { await col.doc(id).delete(); if (h?.slot) for (const s of [h.slot.slice(0, -1) + '0', h.slot.slice(0, -1) + '1']) for (let k = 0; k < h.n + 1; k++) await chunks.doc(`${id}-${s}-${k}`).delete(); } catch {} }
   async function connect() {
     if (!window.claude?.use) return; dev = await get('device'); if (!dev) await put('device', dev = Math.random().toString(36).slice(2, 8)); const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), uid = await user?.id(); if (!db || !uid) return;
     const c = db.collection('data/users/' + uid); chunks = db.collection(`data/users/${uid}/pedacos/lista`);
@@ -69,6 +70,6 @@ const Store = (() => {
       for (const id of changed) { const r = await get('page:' + id); if (!r || r.base !== heads.get(id)?.rev) onRemote(id); }
       flush(); }, () => { col = null; setState('local'); });
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); addEventListener('pagehide', flush); addEventListener('online', () => { wait = 0; flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { writeLocal(); flush(); } }); addEventListener('pagehide', () => { writeLocal(); flush(); }); addEventListener('online', () => { wait = 0; flush(); });
   return { get, put, save, remove, pull, connect, load: async id => (await get('page:' + id))?.items, known: () => [...heads.keys()], state: () => state, on: (r, s) => { onRemote = r; onState = s; } };
 })();
