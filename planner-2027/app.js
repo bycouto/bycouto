@@ -76,7 +76,7 @@ function setTheme(k) {
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
 const GATE = false;                                // pedir conta para escrever: ligar no lançamento
-const VERSAO = 24;
+const VERSAO = 25;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -985,6 +985,8 @@ function updates(sw) {
 }
 
 /* ---------- início ---------- */
+let ready = false;   // toque antes de abrir tudo não encontra página nenhuma
+for (const n of ['click', 'pointerdown', 'touchstart', 'keydown']) document.addEventListener(n, e => { if (!ready && !e.target.closest?.('a')) { e.stopImmediatePropagation(); if (e.cancelable && n !== 'touchstart') e.preventDefault(); } }, { capture: true, passive: false });
 (async () => {
   P = await (await fetch('planner.json')).json(); W = P.w; H = P.h; pageEl.style.width = W + 'px'; pageEl.style.height = H + 'px'; P.pages[0].links.push([375, 300, 375, 200, P.menu]);   // tocar no título da capa abre o menu
  
@@ -1000,7 +1002,7 @@ function updates(sw) {
     const mine = new Set(document.body.children), hide = () => { for (const p of [document.body, document.documentElement]) for (const n of p.children) if (n !== document.head && n !== document.body && !mine.has(n) && !['SCRIPT', 'STYLE', 'LINK', 'A'].includes(n.tagName)) n.style.setProperty('display', 'none', 'important'); };
     const o = new MutationObserver(hide); o.observe(document.body, { childList: true }); o.observe(document.documentElement, { childList: true }); hide(); }
   new ResizeObserver(resize).observe(stage); resize();
-  cur = Math.max(0, order.findIndex(o => o.id === (!BACK && order.some(q => q.id === S.wrote) ? S.wrote : S.last))); await go(cur);
+  cur = Math.max(0, order.findIndex(o => o.id === (!BACK && order.some(q => q.id === S.wrote) ? S.wrote : S.last))); await go(cur); ready = true;
   Store.on(refresh, s => { if (s === 'full') toast(STATE.full, 6000); $('state').textContent = STATE[s]; }); Store.connect().catch(() => {}); contaStart();
   navigator.storage?.persist?.().catch(() => {});
   $('ver').textContent = 'Versão ' + VERSAO;
