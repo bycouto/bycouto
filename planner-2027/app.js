@@ -76,7 +76,7 @@ function setTheme(k) {
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
 const GATE = false;                                // pedir conta para escrever: ligar no lançamento
-const VERSAO = 23;
+const VERSAO = 24;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -891,7 +891,9 @@ const WHY = { offline: 'Sem conexão. Tente de novo.', over_email_send_rate_limi
 const contaSay = (t = '') => { $('ctMsg').textContent = t; }, contaStep = s => { for (const n of ['Mail', 'Code', 'Me', 'Pay', 'Link']) $('ct' + n).hidden = n !== s; contaSay(); };
 async function contaTry(b, f) { if (b.disabled) return; b.disabled = true; contaSay(); try { await f(); } catch (e) { contaSay(WHY[e.code] || 'Não deu certo. Tente de novo.'); } b.disabled = false; }
 let mailTo = '';
-$('acct').onclick = async () => { $('pop').hidden = true; const me = Conta.me(), d = $('conta'); contaStep(Conta.ready() ? 'Me' : 'Mail'); $('ctT').textContent = Conta.ready() ? 'Minha conta' : 'Entrar na conta'; d.showModal();
+/* Safari antigo (15): campo dentro de janela modal pode não receber o toque. Lá o login é uma página simples e a janela abre sem ser modal */
+const OLDUI = !window.CSS?.supports?.('container-type', 'inline-size'), openBox = d => { if (d.open) return; if (OLDUI) { d.classList.add('flat'); d.show(); document.activeElement?.blur?.(); } else d.showModal(); };
+$('acct').onclick = async () => { $('pop').hidden = true; if (OLDUI && !Conta.ready()) { commitText(); await Store.settle?.().catch(() => {}); location.href = 'entrar.html'; return; } const me = Conta.me(), d = $('conta'); contaStep(Conta.ready() ? 'Me' : 'Mail'); $('ctT').textContent = Conta.ready() ? 'Minha conta' : 'Entrar na conta'; openBox(d);
   if (!Conta.ready()) { $('ctE').value = me?.email || mailTo; $('ctE').readOnly = !!me?.email; if (me?.email) contaSay('Entre de novo com o mesmo e-mail para continuar.'); return; }
   $('ctWho').textContent = me.email; $('ctPlan').textContent = ''; try { const a = await Conta.access(); keepEnd(a); const t = new Date(a.trial_until), p = a.paid_until && new Date(a.paid_until), e = p > t ? p : t, D = e.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); $('ctPlan').textContent = e < Date.now() ? 'Acesso encerrado em ' + D : (e === p ? 'Acesso até ' : 'Teste grátis até ') + D; } catch {} saleAsk(); };
 /* compra: o preço vem sempre do servidor; o app só mostra */
@@ -916,7 +918,7 @@ $('ctAgain').onclick = () => contaStep('Mail'); $('ctX').onclick = () => $('cont
 $('ctOut').onclick = () => contaTry($('ctOut'), async () => { commitText(); contaSay('Conferindo se tudo foi salvo…'); if (!await Store.settle()) return contaSay('Ainda há anotações que não foram para a conta. Conecte à internet ou salve um backup antes de sair.');
   $('conta').close(); if (!await ask('Sair da conta? Suas anotações ficam guardadas nela e saem deste aparelho.')) return; await Store.wipe(); await Conta.leave(); location.reload(); });
 $('ctDel').onclick = () => contaTry($('ctDel'), async () => { $('conta').close(); if (!await ask('Apagar a conta e tudo o que está na nuvem? Isso não tem volta. O que está neste aparelho continua aqui.')) return;
-  try { await Conta.erase(); } catch (e) { $('conta').showModal(); throw e; } await Store.forget(); location.reload(); });
+  try { await Conta.erase(); } catch (e) { openBox($('conta')); throw e; } await Store.forget(); location.reload(); });
 /* ---------- quem pode escrever: sem conta, só folheia algumas páginas; com o prazo vencido, vê tudo e salva cópia, mas não escreve. Quem manda é o servidor; aqui é o aviso ---------- */
 const PEEK = 5, K_END = 'bk-acesso', K_SEEN = 'bk-vistas', lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 function gate() { if (!GATE || !Conta.on()) return ''; const me = Conta.me(); if (!me?.id) return 'visit'; const e = lsGet(K_END); return e?.id === me.id && e.end < Date.now() ? 'over' : ''; }
