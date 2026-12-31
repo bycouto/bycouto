@@ -15,13 +15,14 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div id="open" aria-hidden="true"><canvas></canvas></div>
 <header id="bar">
   <div class="grp" id="navs">
     <button id="undo" aria-label="Desfazer"></button>
     <button id="redo" aria-label="Refazer"></button>
     <button id="prev" aria-label="Página anterior"></button>
     <button id="next" aria-label="Próxima página"></button>
-    <button id="menu" aria-label="Ir para o menu do planner"></button>
+    <button id="menu" aria-label="Ir para a capa"></button>
     <button id="grid" aria-label="Ver todas as páginas"></button>
   </div>
   <div class="grp" id="tools" role="group" aria-label="Ferramentas">
@@ -64,6 +65,7 @@
   <button id="delp">Apagar esta cópia</button>
   <button id="clear">Limpar a página</button>
   <label><input type="checkbox" id="finger"> Escrever com o dedo ou caneta comum</label>
+  <button id="acct">Entrar na conta</button>
   <button id="save">Salvar backup</button>
   <button id="load">Restaurar backup</button>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
@@ -72,8 +74,14 @@
 <input type="file" id="photo" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
 <section id="stk" hidden aria-label="Stickers"><div class="top"><button id="stkX">Fechar</button><h1>Stickers</h1><span><button id="stkEdit" hidden>Remover</button><button id="stkAdd" class="go">Adicionar</button></span></div><div id="stkGrid"></div></section>
 <section id="crop" hidden aria-label="Recortar imagem"><div class="top"><button id="cropX">Cancelar</button><h1 id="cropT"></h1><span><button id="cropAll">Inteira</button><button id="cropOk" class="go">Pronto</button></span></div><div id="cropBox"><canvas id="cropC"></canvas></div><p id="cropH"></p><div id="cropModes"></div></section>
+<dialog id="conta" aria-labelledby="ctT"><h2 id="ctT">Entrar na conta</h2>
+  <form id="ctMail"><p>Suas anotações ficam guardadas na nuvem e aparecem no iPad e no celular. Os 7 primeiros dias são grátis, sem cartão.</p><input id="ctE" type="email" autocomplete="email" autocapitalize="none" placeholder="seu@email.com" aria-label="Seu e-mail" required><button id="ctGo" class="go">Receber código</button><p class="fine">Ao continuar, você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p></form>
+  <form id="ctCode" hidden><p id="ctTo"></p><input id="ctC" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="Código" aria-label="Código recebido por e-mail" required><button id="ctOk" class="go">Entrar</button><button type="button" id="ctAgain">Pedir outro código</button></form>
+  <div id="ctMe" hidden><p><b id="ctWho"></b><br><span id="ctPlan"></span></p><button id="ctOut">Sair da conta</button><button id="ctDel">Apagar minha conta</button><p class="fine"><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p></div>
+  <p id="ctMsg" role="status"></p><button id="ctX">Fechar</button></dialog>
 <dialog id="dlg"><p></p><div><button value="n">Cancelar</button><button value="y" class="go">Confirmar</button></div></dialog>
 <script src="store.js"></script>
+<script src="conta.js"></script>
 <script src="stickers/lista.js"></script>
 <script src="stickers-arte.js"></script>
 <script src="stickers.js"></script>

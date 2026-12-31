@@ -44,11 +44,13 @@ function ask(m) { return new Promise(ok => { const d = $('dlg'); d.querySelector
 /* ---------- temas: mesmas letras, outras cores. A arte da página é tingida na hora (m: papel, k: letras; dark: inverte antes) ---------- */
 const THEMES = {
   papel: { n: 'Papel', v: ['#d9d6cf', '#efede8', '#f7f5f1', '#2b2926', '#dfdbd3', '#8a5f47', '#69645d'], page: '#e3e1dd' },
-  rose: { n: 'Rosé', m: '#ffe2e4', k: '#4a1426', v: ['#e9cdd0', '#f9e9ea', '#fdf5f5', '#4a1426', '#f0d5d8', '#b04a68', '#855562'], page: '#f3d8da' },
-  matcha: { n: 'Matcha', m: '#ecf1d8', k: '#26351a', v: ['#ccd3b6', '#edf0df', '#f7f9ef', '#26351a', '#dbe1c8', '#66793a', '#5b664b'], page: '#e2e7cf' },
-  ceu: { n: 'Céu', m: '#dfebf6', k: '#152c4a', v: ['#bfd0e0', '#e6eef6', '#f4f8fc', '#152c4a', '#d0ddea', '#3f6b9c', '#4f6379'], page: '#d6e2ed' },
-  lavanda: { n: 'Lavanda', m: '#ece4f8', k: '#33224f', v: ['#d1c6e2', '#efe9f7', '#f9f6fd', '#33224f', '#dfd6ec', '#7a589f', '#665a7a'], page: '#e2daee' },
-  cafe: { n: 'Café', m: '#f6e3c8', k: '#43260f', v: ['#d6bf9f', '#f3e6d2', '#fbf4e8', '#43260f', '#e6d3b7', '#a0622d', '#765b43'], page: '#ebd9bf' },
+  ceu: { n: 'Azul bebê', m: '#e3ebf1', k: '#22303d', v: ['#c3cdd5', '#e9eef2', '#f6f8fa', '#22303d', '#d5dde3', '#5f7d96', '#59656f'], page: '#d9e1e7' },
+  manteiga: { n: 'Manteiga', m: '#f8f0d2', k: '#3a3018', v: ['#d8cfae', '#f4eed8', '#fbf8ec', '#3a3018', '#e6dec3', '#94803f', '#6b6247'], page: '#ece4c8' },
+  rose: { n: 'Rosa bebê', m: '#f6e6e5', k: '#40282b', v: ['#d9c7c6', '#f3e9e8', '#faf6f5', '#40282b', '#e6d8d7', '#a0686d', '#735e5f'], page: '#eadcdb' },
+  matcha: { n: 'Verde', m: '#e6eadd', k: '#2a3326', v: ['#c4cabb', '#e9ece3', '#f6f8f2', '#2a3326', '#d6dbcd', '#6b7a5b', '#5c6455'], page: '#dbe0d2' },
+  lavanda: { n: 'Lavanda', m: '#e9e5ee', k: '#2f2a3a', v: ['#cbc6d2', '#ece9f0', '#f8f6fa', '#2f2a3a', '#dad6e0', '#776a8b', '#645e6e'], page: '#dfdbe5' },
+  cafe: { n: 'Café', m: '#e6d8c8', k: '#38261a', v: ['#bba893', '#e2d5c6', '#f3ebe1', '#38261a', '#d0c0ae', '#7d583c', '#68543f'], page: '#d9cab9' },
+  bordo: { n: 'Bordô', dark: true, m: '#f0e2d8', k: '#3a141c', v: ['#281015', '#42191f', '#4b2027', '#f0e2d8', '#5c2b33', '#d0a08c', '#c2a39d'], page: '#431921' },
   noite: { n: 'Noite', dark: true, m: '#f3ead9', k: '#1b1c26', v: ['#121319', '#22242e', '#2a2c38', '#ece4d6', '#363948', '#d3a86b', '#aaa497'], page: '#25262f' } };
 let TH = THEMES.papel; const tint = $('tint'), tones = new Map();
 /* no tema escuro, tinta escura aparece clara na tela; o que fica guardado é a cor original */
@@ -58,16 +60,24 @@ function shown(c) {
   o = hsl((h + 360) % 360, s * 100, Math.max(l, 1 - .75 * l) * 100); tones.set(c, o); return o;
 }
 function dye() {                                  // pinta a página atual com as cores do tema
-  const on = !!TH.m; tint.hidden = !on; bg.style.visibility = on ? 'hidden' : ''; if (!on || !bg.complete || !bg.naturalWidth) return;
-  const w = bg.naturalWidth, h = bg.naturalHeight, g = tint.getContext('2d'); if (tint.width !== w) { tint.width = w; tint.height = h; }
+  const on = !!TH.m; tint.hidden = !on; bg.style.visibility = on ? 'hidden' : ''; if (on && bg.complete && bg.naturalWidth) dyeTo(tint, bg);
+}
+function dyeTo(cv, im) {
+  const w = im.naturalWidth, h = im.naturalHeight, g = cv.getContext('2d'); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const op = (m, c) => { g.globalCompositeOperation = m; g.fillStyle = c; g.fillRect(0, 0, w, h); };
-  g.globalCompositeOperation = 'source-over'; g.drawImage(bg, 0, 0, w, h); if (TH.dark) { op('saturation', '#808080'); op('difference', '#fff'); } else op('color-dodge', '#101010'); op('multiply', TH.m); op('screen', TH.k); g.globalCompositeOperation = 'source-over';
+  g.globalCompositeOperation = 'source-over'; g.drawImage(im, 0, 0, w, h); if (!TH.m) return; if (TH.dark) { op('saturation', '#808080'); op('difference', '#fff'); } else op('color-dodge', '#101010'); op('multiply', TH.m); op('screen', TH.k); g.globalCompositeOperation = 'source-over';
 }
 function setTheme(k) {
+  try { localStorage.setItem('bk-tema', k || ''); } catch {}
   TH = THEMES[k] || THEMES.papel; const r = document.documentElement; ['--bg', '--bar', '--card', '--ink', '--soft', '--line', '--mute'].forEach((n, i) => r.style.setProperty(n, TH.v[i])); r.style.setProperty('--acc', TH.v[3]); r.style.setProperty('--page', TH.page); r.style.setProperty('--tint', TH.m || 'transparent');
   r.style.colorScheme = TH.dark ? 'dark' : 'light'; r.classList.toggle('dark', !!TH.dark); LINE = TH.v[5]; document.querySelector('meta[name=theme-color]').content = TH.v[1]; dye(); for (const b of $('themes').children) b.setAttribute('aria-pressed', THEMES[b.dataset.k] === TH);
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
+/* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
+const OPENING = 1400;
+{ let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
+  const o = $('open'), im = new Image(), end = () => { o.classList.add('off'); setTimeout(() => o.remove(), 500); }; let t = setTimeout(end, OPENING + 1800); o.onclick = end;
+  im.onload = () => { dyeTo(o.firstElementChild, im); o.classList.add('on'); clearTimeout(t); t = setTimeout(end, OPENING); }; im.onerror = end; if (OPENING) im.src = 'pages/01.webp'; else o.remove(); }
 
 /* ---------- barra ---------- */
 const histBtns = () => { $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; };
@@ -232,7 +242,7 @@ function resize() {
 $('fit').onclick = () => { commitText(); S.half = !S.half; saveS(); view.s = rest; resize(); toast(S.half ? 'Meia página: a setinha na borda mostra a outra metade' : 'Página inteira', 2200); };
 
 /* ---------- histórico e páginas ---------- */
-function commit(next) { const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; persist();
+function commit(next) { const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; if (S.wrote !== order[cur].id) { S.wrote = order[cur].id; saveS(); } persist();
   if (add) { ictx.save(); ictx.beginPath(); ictx.rect(0, 0, W, H); ictx.clip(); draw(ictx, next[next.length - 1]); ictx.restore(); wipe(lctx); if (Z.on) { zClear(zl); draw(zi, next[next.length - 1]); } } else render();   // traço novo: não redesenha a página toda
   histBtns(); }
 const persist = () => Store.save(order[cur].id, items);
@@ -288,6 +298,7 @@ async function refresh(id) {
   if (wantedPics.has(id)) { wantedPics.delete(id); await Store.pull(id).catch(() => {}); return later(); }
   if (/^p\d+$/.test(id) && !order.some(o => o.id === id)) { try { await Store.pull(id); } catch { return; } const t = +id.slice(1); if (P.pages[t] && (await Store.load(id))?.length && !order.some(o => o.id === id)) { let i = order.length - 1; while (i > 0 && order[i].t > t) i--; const me = order[cur]; order.splice(i + 1, 0, { id, t }); cur = order.indexOf(me); await saveOrder(); } return; }   // escrita de outro aparelho numa página sem data
   if (id !== 'order' && order[cur].id !== id) return;
+  if (act || editing) return setTimeout(refresh, 400, id);
   try { await Store.pull(id); } catch { return; }
   if (act || editing) return setTimeout(refresh, 400, id);
   const v = await Store.load(id); if (!v) return;
@@ -305,7 +316,7 @@ function step(d, from = view.x) {              // meia página por vez quando em
   if (order[cur + d]) return go(cur + d, d < 0 && halves() ? 1 : 0); return false;
 }
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-$('menu').onclick = () => goT(P.menu);
+$('menu').onclick = () => goT(0);
 /* em pé: a setinha na borda mostra a outra metade; dois dedos trocam de página */
 $('flip').onclick = () => { commitText(); slide(view.x < (vw - W * view.s) / 2 ? 0 : 1); };
 function flipBtn() { const f = $('flip'), on = halves() && atRest() && cur > 0; f.hidden = !on; if (!on) return; const r = view.x < (vw - W * view.s) / 2; if (f.dataset.r !== String(r)) { f.dataset.r = r; f.innerHTML = icon(ICONS[r ? 'left' : 'right']); f.setAttribute('aria-label', r ? 'Ver a metade esquerda' : 'Ver a metade direita'); } }
@@ -788,8 +799,8 @@ addEventListener('keydown', e => { if (editing || !$('over').hidden || $('dlg').
   else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); });
 
 /* ---------- mais opções ---------- */
-$('more').onclick = () => { const p = $('pop'); commitText(); p.hidden = !p.hidden; $('where').textContent = `${label(cur)}, página ${cur + 1} de ${order.length}`; $('delp').hidden = order[cur].id[0] !== 'c'; $('finger').checked = touchWrites(); $('state').textContent = STATE[Store.state()]; };
-const STATE = { saved: 'Tudo salvo na sua conta', saving: 'Salvando na sua conta…', local: 'Salvo só neste aparelho por enquanto', full: 'Espaço da conta cheio: faça um backup' };
+$('more').onclick = () => { const p = $('pop'); commitText(); p.hidden = !p.hidden; $('where').textContent = `${label(cur)}, página ${cur + 1} de ${order.length}`; $('delp').hidden = order[cur].id[0] !== 'c'; $('finger').checked = touchWrites(); $('state').textContent = STATE[Store.state()]; $('acct').textContent = Conta.ready() ? 'Minha conta' : 'Entrar na conta'; };
+const STATE = { saved: 'Tudo salvo na sua conta', saving: 'Salvando na sua conta…', local: 'Salvo só neste aparelho por enquanto', full: 'Espaço da conta cheio: faça um backup', over: 'Acesso encerrado: salvo só neste aparelho', login: 'Entre de novo para salvar na sua conta' };
 $('finger').onchange = e => { S.touch = e.target.checked; drawBar(); saveS(); };
 $('dup').onclick = async () => { $('pop').hidden = true; let i = cur; while (order[i + 1]?.id[0] === 'c' && order[i + 1].t === order[cur].t) i++;
   order.splice(i + 1, 0, { id: 'c' + Date.now().toString(36), t: order[cur].t, ...(order[cur].d ? { d: order[cur].d } : {}) }); await saveOrder(); go(i + 1); };
@@ -814,6 +825,23 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
   if (d.stickers?.length) { const own = (await Store.load('stickers')) || [], k = new Set(own.map(s => JSON.stringify(s))); await Store.save('stickers', [...own, ...d.stickers.filter(s => !k.has(JSON.stringify(s)))]); }
   for (const id of new Set([...order.map(o => o.id), ...Store.known(), ...Object.keys(d.pages)])) { if (id === 'order' || id === 'stickers' || id[0] === 'i') continue; await Store.pull(id).catch(() => {}); if (d.pages[id] || (await Store.load(id))?.length) await Store.save(id, d.pages[id] || []); }
   await Store.pull('order').catch(() => {}); order = await dated(d.order); await saveOrder(); steps.clear(); cur = 0; items = []; await go(0); undo = []; redo = []; drawBar(); toast('Backup restaurado'); };
+/* ---------- conta: entrar com código por e-mail, sair, apagar ---------- */
+$('acct').hidden = !Conta.on();
+const contaStart = () => { if (Conta.on() && Conta.ready()) Store.join(Conta.cloud, () => order[cur]?.id).catch(() => {}); };
+const WHY = { offline: 'Sem conexão. Tente de novo.', over_email_send_rate_limit: 'Muitos pedidos agora. Espere um minuto e tente de novo.', over_request_rate_limit: 'Muitas tentativas. Espere um minuto.', otp_expired: 'Código errado ou vencido. Confira ou peça outro.', email_address_not_authorized: 'O envio de e-mails ainda não está liberado.', email_address_invalid: 'Confira o e-mail.', validation_failed: 'Confira o e-mail.' };
+const contaSay = (t = '') => { $('ctMsg').textContent = t; }, contaStep = s => { for (const n of ['Mail', 'Code', 'Me']) $('ct' + n).hidden = n !== s; contaSay(); };
+async function contaTry(b, f) { if (b.disabled) return; b.disabled = true; contaSay(); try { await f(); } catch (e) { contaSay(WHY[e.code] || 'Não deu certo. Tente de novo.'); } b.disabled = false; }
+let mailTo = '';
+$('acct').onclick = async () => { $('pop').hidden = true; const me = Conta.me(), d = $('conta'); contaStep(Conta.ready() ? 'Me' : 'Mail'); $('ctT').textContent = Conta.ready() ? 'Minha conta' : 'Entrar na conta'; d.showModal();
+  if (!Conta.ready()) { $('ctE').value = me?.email || mailTo; $('ctE').readOnly = !!me?.email; if (me?.email) contaSay('Entre de novo com o mesmo e-mail para continuar.'); return; }
+  $('ctWho').textContent = me.email; $('ctPlan').textContent = ''; try { const a = await Conta.access(), t = new Date(a.trial_until), p = a.paid_until && new Date(a.paid_until), e = p > t ? p : t, D = e.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); $('ctPlan').textContent = e < Date.now() ? 'Acesso encerrado em ' + D : (e === p ? 'Acesso até ' : 'Teste grátis até ') + D; } catch {} };
+$('ctMail').onsubmit = e => { e.preventDefault(); contaTry($('ctGo'), async () => { mailTo = $('ctE').value.trim().toLowerCase(); await Conta.code(mailTo); $('ctTo').textContent = 'Enviamos um código para ' + mailTo + '. Se não chegar, olhe o spam.'; $('ctC').value = ''; contaStep('Code'); $('ctC').focus(); }); };
+$('ctCode').onsubmit = e => { e.preventDefault(); contaTry($('ctOk'), async () => { await Conta.enter(mailTo, $('ctC').value.replace(/\D/g, '')); $('conta').close(); toast('Conta conectada. Juntando suas anotações…'); contaStart(); }); };
+$('ctAgain').onclick = () => contaStep('Mail'); $('ctX').onclick = () => $('conta').close();
+$('ctOut').onclick = () => contaTry($('ctOut'), async () => { commitText(); contaSay('Conferindo se tudo foi salvo…'); if (!await Store.settle()) return contaSay('Ainda há anotações que não foram para a conta. Conecte à internet ou salve um backup antes de sair.');
+  $('conta').close(); if (!await ask('Sair da conta? Suas anotações ficam guardadas nela e saem deste aparelho.')) return; await Store.wipe(); await Conta.leave(); location.reload(); });
+$('ctDel').onclick = () => contaTry($('ctDel'), async () => { $('conta').close(); if (!await ask('Apagar a conta e tudo o que está na nuvem? Isso não tem volta. O que está neste aparelho continua aqui.')) return;
+  try { await Conta.erase(); } catch (e) { $('conta').showModal(); throw e; } await Store.forget(); location.reload(); });
 /* ---------- todas as páginas: ver, escolher várias, duplicar, mover, limpar, apagar ---------- */
 let picked = null, moving = false; const SECS = ['Início', ...MONTHS.map(m => m[0].toUpperCase() + m.slice(1)), 'Projetos', 'Metas e mais'], secOf = t => t < 4 ? 0 : t < 52 ? (t >> 2) : t < 72 ? 13 : 14;
 function drawGrid(at) {
@@ -856,7 +884,8 @@ $('pkBack').onclick = async () => { const m = missing(); await putBack(m); drawG
 
 /* ---------- início ---------- */
 (async () => {
-  P = await (await fetch('planner.json')).json(); W = P.w; H = P.h; pageEl.style.width = W + 'px'; pageEl.style.height = H + 'px';
+  P = await (await fetch('planner.json')).json(); W = P.w; H = P.h; pageEl.style.width = W + 'px'; pageEl.style.height = H + 'px'; P.pages[0].links.push([375, 300, 375, 200, P.menu]);   // tocar no título da capa abre o menu
+ 
   order = fullPlan();
   const o = await Store.load('order'), st = await Store.get('settings'); if (o) { order = await dated(o); if (order !== o) saveOrder(); else order = o.slice(); } else for (let t = 4; t < 52; t++) if (['week', 'day'].includes(kind(t)) && (await Store.load('p' + t))?.length) { let i = order.length - 1; while (order[i].t > t) i--; order.splice(i + 1, 0, { id: 'p' + t, t }); } if (st) { if (st.finger) st.touch = true; delete st.finger; Object.assign(S, st); if (!st.cols) for (const k of ['pen', 'mark', 'text', 'lasso']) { const i = OLD.indexOf(S[k].c); if (i >= 0) { S[k].c = COLORS[i]; S[k].ci = i; } } S.pen.n ||= 'f'; S.text.f ??= 'Architects Daughter'; }
   S.text.z ||= SIZES.text[S.text.w] || 18; setTheme(S.theme);
@@ -869,8 +898,8 @@ $('pkBack').onclick = async () => { const m = missing(); await putBack(m); drawG
     const mine = new Set(document.body.children), hide = () => { for (const p of [document.body, document.documentElement]) for (const n of p.children) if (n !== document.head && n !== document.body && !mine.has(n) && !['SCRIPT', 'STYLE', 'LINK', 'A'].includes(n.tagName)) n.style.setProperty('display', 'none', 'important'); };
     const o = new MutationObserver(hide); o.observe(document.body, { childList: true }); o.observe(document.documentElement, { childList: true }); hide(); }
   new ResizeObserver(resize).observe(stage); resize();
-  cur = Math.max(0, order.findIndex(o => o.id === S.last)); await go(cur);
-  Store.on(refresh, s => { if (s === 'full') toast(STATE.full, 6000); $('state').textContent = STATE[s]; }); Store.connect().catch(() => {});
+  cur = Math.max(0, order.findIndex(o => o.id === (order.some(q => q.id === S.wrote) ? S.wrote : S.last))); await go(cur);
+  Store.on(refresh, s => { if (s === 'full') toast(STATE.full, 6000); $('state').textContent = STATE[s]; }); Store.connect().catch(() => {}); contaStart();
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator && isSecureContext && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
 })().catch(e => { console.error(e); toast('Não foi possível abrir o planner'); });
