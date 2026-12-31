@@ -1,7 +1,7 @@
 'use strict';
 /* Stickers do planner: os da gaveta são imagens (stickers/lista.js). Os de stickers-arte.js e os fofinhos, sem grupo, já saíram da gaveta e ficam só para as páginas que os usam. nome → { u: endereço, w, h, g: grupo } */
 const STICKERS = (() => {
-  const GROUPS = ['Quotes', 'Em português', 'Coquette', 'Drinks & snacks', 'Vibes', 'Natureza', 'Etiquetas', 'Fitas'];
+  const GROUPS = ['Quotes', 'Em português', 'Coquette', 'Drinks & snacks', 'Movimento', 'Arquitetura', 'Vibes', 'Natureza', 'Etiquetas', 'Fitas'];
   const face = (x, y, s = 1) => `<g stroke="none"><g fill="#5b4a42"><circle cx="${x - 9 * s}" cy="${y}" r="${2.7 * s}"/><circle cx="${x + 9 * s}" cy="${y}" r="${2.7 * s}"/></g><g fill="#f49a9a" opacity=".75"><ellipse cx="${x - 16 * s}" cy="${y + 6 * s}" rx="${4 * s}" ry="${2.6 * s}"/><ellipse cx="${x + 16 * s}" cy="${y + 6 * s}" rx="${4 * s}" ry="${2.6 * s}"/></g></g><path d="M${x - 4 * s} ${y + 4 * s}q${4 * s} ${5 * s} ${8 * s} 0" fill="none" stroke-width="${2.3 * s}"/>`;
   const petals = (n, cx, cy, d, r, f) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return `<circle cx="${(cx + d * Math.cos(a)).toFixed(1)}" cy="${(cy + d * Math.sin(a)).toFixed(1)}" r="${r}" fill="${f}"/>`; }).join('');
   const star = (cx, cy, R, r, n = 5) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = i * Math.PI / n - Math.PI / 2, q = i % 2 ? r : R; return `${(cx + q * Math.cos(a)).toFixed(1)} ${(cy + q * Math.sin(a)).toFixed(1)}`; }).join('L') + 'z';
