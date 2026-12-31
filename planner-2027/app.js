@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 13;
+const VERSAO = 14;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -267,12 +267,11 @@ const missing = () => { const h = new Set(order.map(o => o.id)); return fullPlan
 function putBack(list) {                          // devolve cada página ao lugar dela no planner
   const plan = fullPlan().map(o => o.id), me = order[cur]; for (const o of list) { let i = -1; for (let k = plan.indexOf(o.id) - 1; k >= 0 && i < 0; k--) i = order.findIndex(q => q.id === plan[k]); while (order[i + 1]?.id[0] === 'c') i++; order.splice(i + 1, 0, o); }
   cur = order.indexOf(me); return saveOrder(); }
-/* datas impressas nas páginas de semana e de dia */
+/* data impressa na página de dia; a da semana fica em branco, para a pessoa preencher */
 function stamp(c) {
-  const o = order[cur]; if (!o?.d) return; const [m, d] = split(o), k = kind(o.t), put = (t, x, y, f, al = 'left', mw) => { c.font = f; c.textAlign = al; c.fillText(t, x, y, mw); }, z = n => String(n).padStart(2, '0');
+  const o = order[cur]; if (!o?.d || kind(o.t) !== 'day') return; const [m, d] = split(o), put = (t, x, y, f, al = 'left', mw) => { c.font = f; c.textAlign = al; c.fillText(t, x, y, mw); }, z = n => String(n).padStart(2, '0');
   c.save(); c.fillStyle = TH.m ? TH.v[3] : '#4d4a46'; c.textBaseline = 'alphabetic';
-  if (k === 'day') { const f = '400 42px "Poiret One"'; put(z(d), 181, 78, f, 'center'); put(z(m), 263, 78, f, 'center'); put('27', 344, 78, f, 'center'); put(DAYS[dow(m, d)], 388, 77, '400 27px "Poiret One"'); }
-  else { const [a, b, n] = weekOf(m, d); put(String(n), 322, 78, '400 50px "Poiret One"'); put(a === b ? `${a} de ${MONTHS[m - 1]}` : `${a} a ${b} de ${MONTHS[m - 1]}`, 362, 77, '400 25px "Poiret One"', 'left', 236); for (let q = a; q <= b; q++) { const w = dow(m, q); put(String(q), HEAD[w][0] + HEAD[w][2] - 12, HEAD[w][1] + 23, '700 16px Montserrat', 'right'); } }
+  const f = '400 42px "Poiret One"'; put(z(d), 181, 78, f, 'center'); put(z(m), 263, 78, f, 'center'); put('27', 344, 78, f, 'center'); put(DAYS[dow(m, d)], 388, 77, '400 27px "Poiret One"');
   c.restore();
 }
 const HEAD = [0, 1, 2, 3, 4, 5, 6].map(i => [[12, 274, 541, 806][i % 4], i < 4 ? 103 : 437, [262, 267, 265, 263][i % 4], 33]);   // faixas com o nome do dia na página da semana
@@ -308,7 +307,7 @@ async function refresh(id) {
   if (order[cur].id === id && v !== items) { clearSel(); items = v; undo = []; redo = []; render(); drawBar(); }
 }
 function label(i, short) { const o = order[i], t = P.pages[o.t].title, k = kind(o.t);
-  if (o.d) { const [m, d] = split(o), [a, b, w] = weekOf(m, d), c = o.id[0] === 'c' ? ' (cópia)' : '', M = short ? '' : ' de ' + MONTHS[m - 1], D = DAYS[dow(m, d)], up = s => s[0].toUpperCase() + s.slice(1); return (k === 'day' ? (short ? `${D.slice(0, 3)} ${d}` : `${up(D)}, ${d}${M}`) : `Semana ${w}: ${a === b ? a : a + ' a ' + b}${M}`) + c; }
+  if (o.d) { const [m, d] = split(o), w = weekOf(m, d)[2], c = o.id[0] === 'c' ? ' (cópia)' : '', M = short ? '' : ' de ' + MONTHS[m - 1], D = DAYS[dow(m, d)], up = s => s[0].toUpperCase() + s.slice(1); return (k === 'day' ? (short ? `${D.slice(0, 3)} ${d}` : `${up(D)}, ${d}${M}`) : `Semana ${w}${M}`) + c; }
   if (o.id === 'p' + o.t) return k === 'week' || k === 'day' ? t + ' (sem data)' : t;
   let n = 1; for (const q of order) { if (q.t === o.t) { if (q === o) break; n++; } } return `${t} (${n})`; }
 /* vai para uma página pelo modelo (número) ou pela data ('d0105', 'w0104'); se ela foi apagada, volta em branco no lugar */
@@ -852,7 +851,7 @@ function drawGrid(at) {
     if (s > sec) { sec = s; const h = document.createElement('h2'), g = group[s] = []; h.textContent = SECS[s]; const all = document.createElement('button'); all.className = 'all'; all.textContent = 'Todas'; all.onclick = () => { const on = g.every(id => picked.has(id)); for (const id of g) on ? picked.delete(id) : picked.add(id); marks(); }; h.append(all); t.append(h);
       const c = document.createElement('button'); c.textContent = s && s < 13 ? SECS[s].slice(0, 3) : SECS[s]; c.onclick = () => { $('over').scrollTop += h.getBoundingClientRect().top - t.getBoundingClientRect().top - $('over').scrollTop + t.offsetTop - $('jump').offsetHeight - $('overTop').offsetHeight; }; j.append(c); }
     group[sec].push(o.id); const b = document.createElement('button'), m = document.createElement('img'), k = kind(o.t); b.className = 'pg'; b.dataset.id = o.id; m.loading = 'lazy'; m.alt = ''; m.src = P.pages[o.t].thumb; b.append(m, label(i, true)); if (k === 'week' && o.d) b.classList.add('wk');
-    if (o.d) { const n = document.createElement('b'), [mm, d] = split(o), [x, y] = weekOf(mm, d); n.textContent = k === 'day' ? d : x === y ? x : x + '–' + y; b.append(n); }
+    if (o.d && k === 'day') { const n = document.createElement('b'); n.textContent = split(o)[1]; b.append(n); }
     if (i === cur) b.setAttribute('aria-current', 'page'); b.onclick = () => tapPage(o); t.append(b); });
   const now = new Date(); if (now.getFullYear() === YEAR) { const c = document.createElement('button'); c.textContent = 'Hoje'; c.onclick = () => { closeGrid(); goT('d' + md(now.getMonth() + 1, now.getDate())); }; j.prepend(c); }
   marks(); if (at) t.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' }); else $('over').scrollTop = top;
