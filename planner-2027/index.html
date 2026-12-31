@@ -44,11 +44,11 @@
   <div id="page"><img id="bg" alt="" draggable="false"></div>
   <canvas id="ink"></canvas><canvas id="live"></canvas>
   <div id="sel" hidden><button id="selDel">Apagar</button><button id="selDup">Duplicar</button><button id="selCol">Aplicar cor</button></div>
-  <div id="zbox" hidden></div>
+  <div id="zbox" hidden><b></b></div>
   <p id="toast" role="status"></p>
 </main>
 <section id="zoom" hidden aria-label="Janela de zoom">
-  <div id="ztop"><button id="zm" aria-label="Diminuir o zoom"></button><button id="zp" aria-label="Aumentar o zoom"></button><span></span><button id="zl" aria-label="Voltar um trecho"></button><button id="zr" aria-label="Avançar um trecho"></button><button id="ze" aria-label="Próxima linha"></button><button id="zx" aria-label="Fechar a janela de zoom"></button></div>
+  <div id="ztop"><button id="zm" aria-label="Diminuir o zoom"></button><button id="zp" aria-label="Aumentar o zoom"></button><span id="zgrip" aria-hidden="true"></span><button id="zl" aria-label="Voltar um trecho"></button><button id="zr" aria-label="Avançar um trecho"></button><button id="ze" aria-label="Próxima linha"></button><button id="zx" aria-label="Fechar a janela de zoom"></button></div>
   <div id="zpad"><canvas id="zink"></canvas><canvas id="zlive"></canvas><i></i></div>
 </section>
 </div>
@@ -57,7 +57,7 @@
   <button id="dup">Duplicar esta página em branco</button>
   <button id="delp">Excluir esta cópia</button>
   <button id="clear">Limpar a escrita da página</button>
-  <label><input type="checkbox" id="finger"> Escrever com o dedo</label>
+  <label><input type="checkbox" id="finger"> Escrever com o dedo ou caneta comum</label>
   <button id="save">Salvar backup</button>
   <button id="load">Restaurar backup</button>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>

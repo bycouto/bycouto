@@ -24,10 +24,13 @@ let act = null, sel = null, editing = null, penSeen = false;
 const COLORS = ['#2b2926', '#2f5fb3', '#c0392b', '#3d7a4f', '#d9799b', '#f2b632'];
 const SIZES = { pen: [1.1, 1.9, 3.2], mark: [9, 15, 24], erase: [5, 12, 24], text: [13, 18, 26], lasso: [], hand: [] };
 // touch: o dedo escreve? null = decide pelo aparelho (celular sim, iPad não)
-const S = { tool: 'pen', touch: null, seenPhone: false, hand: {}, half: true, last: null,
+const S = { tool: 'pen', touch: null, realPen: false, flatPen: false, seenPhone: false, hand: {}, half: true, last: null,
   pen: { c: COLORS[0], w: 1 }, mark: { c: COLORS[5], w: 1 }, erase: { w: 1 }, text: { c: COLORS[0], w: 0 }, lasso: { c: COLORS[0] } };
 const isPhone = () => Math.min(innerWidth, innerHeight) < 560;
-const touchWrites = () => S.touch ?? isPhone();
+/* Caneta comum (sem Bluetooth) chega como toque de dedo: enquanto nenhuma caneta "de verdade" aparecer, o toque escreve. */
+const touchWrites = () => S.touch ?? (isPhone() || !S.realPen);
+let barLate = false;   // a barra muda só no fim do traço, para nada andar debaixo da caneta
+const sawPen = e => { penSeen = true; lastPen = e.timeStamp; if (!S.realPen) { S.realPen = barLate = true; saveS(); } };
 const saveS = () => Store.put('settings', JSON.parse(JSON.stringify(S)));
 const tpl = () => P.pages[order[cur].t];
 
@@ -131,6 +134,7 @@ function glide(x1) { const x0 = view.x, t0 = performance.now(), d = matchMedia('
   const f = t => { if (my !== anim) return; const u = Math.min(1, Math.max(0, (t - t0) / d)); view.x = x0 + (x1 - x0) * (1 - (1 - u) ** 3); render(u < 1); if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 function resize() {
   document.body.classList.toggle('phone', isPhone()); document.body.classList.toggle('wide', innerWidth > innerHeight);
+  if (Z.on) { Z.w ||= S.zoomW || (isPhone() ? 150 : 200); zPad(S.zoomH ? S.zoomH * innerHeight : zpad.clientHeight); }
   const was = atRest(), mid = (vw / 2 - view.x) / view.s / W; vw = stage.clientWidth; vh = stage.clientHeight; if (!vw || !vh) return;
   anim++; dpr = Math.min(3, devicePixelRatio || 1);
   for (const c of [ink, live]) { c.width = vw * dpr; c.height = vh * dpr; }
@@ -225,7 +229,10 @@ function commitText() {
 const Z = { on: false, x: 60, y: 150, w: 0, line: 60 }, zpad = $('zpad'), zi = $('zink').getContext('2d'), zl = $('zlive').getContext('2d');
 let zw = 0, zhp = 0, zt = 0, zanim = 0;
 for (const [id, k] of [['zl', 'left'], ['zr', 'right'], ['ze', 'enter'], ['zm', 'minus'], ['zp', 'plus'], ['zx', 'close']]) $(id).innerHTML = icon(ICONS[k]);
-const zh = () => zw ? Z.w * zhp / zw : 50, zs = () => zw / Z.w;
+const zh = () => Z.h || (zw ? Z.w * zhp / zw : 50),
+  zLimits = () => { const T = $('work').clientHeight - $('ztop').offsetHeight, max = Math.min(T - 120, (T - 28) / (1 + Z.w / W)); return [Math.min(90, max), max]; },          // altura da área de escrita: a caixa inteira, com o canto de ajuste, sempre cabe na parte de cima
+  zPad = h => { const [lo, hi] = zLimits(); h = Math.max(lo, Math.min(hi, h)); zpad.style.height = Math.round(h) + 'px'; return h; },
+  zCorner = (x, y) => Math.hypot(x - Z.x - Z.w, y - Z.y - zh()) * view.s < Math.max(16, Math.min(24, Z.w * view.s * .35)), zs = () => zw / Z.w;
 const zT = c => c.setTransform(zs() * dpr, 0, 0, zs() * dpr, -Z.x * zs() * dpr, -Z.y * zs() * dpr);
 const zClear = c => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height); zT(c); };
 const zpt = e => { const r = zpad.getBoundingClientRect(); return [Z.x + (e.clientX - r.left) / zs(), Z.y + (e.clientY - r.top) / zs()]; };
@@ -252,22 +259,44 @@ const zEnter = () => { zStop(); zGlide(Z.line, Z.y + zh() * .8); };
 function zAdvance(a) { const p = a.it.p, last = Math.max(p[0], p[p.length - 3]); if (a.it.k === 'pen' && last > Z.x + Z.w * .75) zt = setTimeout(zNext, 600); }
 function zToggle(on = !Z.on) {
   if (on === Z.on) return; zStop(); commitText(); clearSel(); Z.on = on; $('zoom').hidden = !on; if (on) { if (!['pen', 'mark', 'erase'].includes(S.tool)) S.tool = 'pen'; Z.x = Math.max(0, (vw / 2 - view.x) / view.s - 100); Z.y = Math.max(0, (vh / 3 - view.y) / view.s); Z.line = Z.x; }
-  view.s = rest; resize(); view.s = rest; clampView(); zShow(); drawBar(); if (on) toast('Arraste a caixa azul para onde quer escrever', 2600);
+  view.s = rest; resize(); view.s = rest; clampView(); zShow(); drawBar(); if (on) toast('Puxe o canto azul para ajustar', 2600);
 }
 $('zl').onclick = () => { zStop(); zGlide(Z.x - Z.w * .6, Z.y); }; $('zr').onclick = zNext; $('ze').onclick = zEnter; $('zx').onclick = () => zToggle(false);
-const zScale = k => { zStop(); const cx = Z.x, cy = Z.y + zh() / 2; Z.w = Math.max(90, Math.min(460, Z.w * k)); S.zoomW = Z.w; saveS(); zMove(cx, cy - zh() / 2); zShow(); };
+const zScale = k => { zStop(); const cx = Z.x, cy = Z.y + zh() / 2; Z.w = Math.max(70, Math.min(800, Z.w * k)); S.zoomW = Z.w; saveS(); resize(); zMove(cx, cy - zh() / 2); zShow(); };
 $('zm').onclick = () => zScale(1.25); $('zp').onclick = () => zScale(.8);
+/* barrinha do meio: arrastar para cima ou para baixo muda a altura da área de escrita */
+{ const g = $('zgrip'); let d = null, f = 0;
+  g.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  g.addEventListener('pointerdown', e => { if (d || act) return; zStop(); d = { id: e.pointerId, y: e.clientY, h: zpad.clientHeight }; try { g.setPointerCapture(e.pointerId); } catch {} });
+  g.addEventListener('pointermove', e => { if (e.pointerId !== d?.id) return; S.zoomH = zPad(d.h + d.y - e.clientY) / innerHeight; f ||= requestAnimationFrame(() => { f = 0; resize(); }); });
+  const end = e => { if (e.pointerId !== d?.id) return; d = null; saveS(); resize(); zShow(); }; g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
 zpad.addEventListener('pointerdown', e => {
-  if (e.button > 0 || act) return; $('pop').hidden = true; if (e.pointerType === 'pen') { penSeen = true; lastPen = e.timeStamp; }
-  if (e.pointerType === 'touch') { if (!touchWrites()) { if (!penSeen && !hinted) { hinted = true; toast('Escreva com o Apple Pencil. Para usar o dedo, toque em ⋯', 4500); } return; } if (penSeen && (e.width > 70 || e.timeStamp - lastPen < 800)) return; }
+  if (e.button > 0) return; palms.delete(e.pointerId); if (second(e) || act) return; $('pop').hidden = true; if (e.pointerType === 'pen') sawPen(e);
+  if (e.pointerType === 'touch') { if (!touchWrites()) { if (!penSeen && !hinted) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; } if (fat(e)) return; if (penSeen && (e.width > 70 || e.timeStamp - lastPen < 800)) return; }
   zStop(); try { zpad.setPointerCapture(e.pointerId); } catch {}
-  const [x, y] = zpt(e), o = S[S.tool], w = SIZES[S.tool][o.w], base = { z: true, pt: zpt, s: zs(), id: e.pointerId, pen: e.pointerType === 'pen', sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: null };
+  const [x, y] = zpt(e), o = S[S.tool], w = SIZES[S.tool][o.w], base = { z: true, pt: zpt, s: zs(), id: e.pointerId, pen: e.pointerType === 'pen', mouse: e.pointerType === 'mouse', size: e.width, len: 0, lx: e.clientX, ly: e.clientY, sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: null };
   if (S.tool === 'erase') { act = { ...base, t: 'erase', r: w / 2, before: items, gone: new Set() }; eraseAt(x, y); }
-  else { act = { ...base, t: 'draw', it: { k: S.tool, c: o.c, w, p: [+x.toFixed(2), +y.toFixed(2), e.pointerType === 'pen' ? e.pressure || .3 : .55] }, tl: e.timeStamp, v: .5 }; paintLive(); }
+  else { act = { ...base, t: 'draw', it: { k: S.tool, c: o.c, w, p: [+x.toFixed(2), +y.toFixed(2), e.pointerType === 'pen' && !S.flatPen ? e.pressure || .3 : .55] }, tl: e.timeStamp, v: .5 }; paintLive(); }
 });
 
 /* ---------- entrada: Pencil escreve, dedo navega, dois dedos dão zoom ---------- */
-const ptr = new Map(); let lastPen = -1e9, hinted = false;
+const ptr = new Map(), palms = new Set(); let lastPen = -1e9, hinted = false;
+/* Mão apoiada com caneta comum: o navegador não diz o que é palma, então decide pelo tamanho do contato, pelo tempo e pela velocidade. */
+const FAT = 80, fat = e => e.pointerType === 'touch' && !isPhone() && e.width > FAT;
+function judge(a, e) {
+  const age = e.timeStamp - a.t0, len = a.len || 0, A = a.size, B = e.width, known = A > 1 && B > 1;
+  if (known && Math.max(A, B) > 1.6 * Math.min(A, B) && Math.max(A, B) > (age < 300 ? 70 : 50)) return B > A ? 'ignore' : 'swap';
+  if (age < 200 ? len < 24 : age < 300 && len < 14) return 'pinch';
+  if (len / age < .04) return known && len < 14 ? 'pinch' : 'swap';
+  return 'ignore';
+}
+/* outro toque chegou durante um traço: true = é a mão, ignore; false = siga em frente */
+function second(e) {
+  const a = act; if (e.pointerType !== 'touch' || !a || a.pen || a.mouse || a.t !== 'draw' && a.t !== 'erase') return false;
+  let j = a.z && !e.target.closest('#zpad') ? 'ignore' : judge(a, e); if (j === 'pinch' && a.z) j = 'swap'; if (j === 'pinch') return false;
+  if (j === 'ignore') { palms.add(e.pointerId); return true; }
+  palms.add(a.id); ptr.delete(a.id); cancelStroke(); return false;
+}
 function cancelStroke() { if (act?.t === 'erase' && act.gone.size) { items = act.before; } act = null; if (P) later(); }
 const blockTouch = e => { if (!e.target.closest('button,textarea')) e.preventDefault(); };
 /* Safari antigo arredonda o ponteiro para pixels inteiros; o evento de toque que vem logo depois traz a posição fina. */
@@ -279,8 +308,10 @@ for (const n of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) do
 stage.addEventListener('pointerdown', e => {
   if (e.target.closest('button,textarea') || e.button > 0 && e.pointerType === 'mouse') return;
   $('pop').hidden = true;
-  if (e.pointerType === 'pen') { penSeen = true; lastPen = e.timeStamp; }
+  if (e.pointerType === 'pen') sawPen(e);
   if (e.pointerType === 'touch' && act?.pen) return;                    // palma apoiada
+  palms.delete(e.pointerId); if (second(e)) return;
+  if (fat(e) && touchWrites() && !Z.on && S.tool !== 'hand' && !act) { palms.add(e.pointerId); return; }
   try { stage.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === 'touch') {
     ptr.set(e.pointerId, [e.clientX, e.clientY]); const palm = e.width > 70 || e.timeStamp - lastPen < 500 || !!act?.palm;
@@ -288,11 +319,12 @@ stage.addEventListener('pointerdown', e => {
     if (ptr.size > 2) return;
   } else ptr.clear();
   anim++; const hadText = !!editing; commitText();
-  const [x, y] = pt(e), base = { pt, s: view.s, id: e.pointerId, pen: e.pointerType === 'pen', sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: linkAt(x, y, (e.pointerType === 'touch' ? 18 : order[cur].t === P.menu ? 10 : 0) / view.s), palm: e.pointerType === 'touch' && (e.width > 70 || e.timeStamp - lastPen < 500) };
+  const [x, y] = pt(e), base = { pt, s: view.s, id: e.pointerId, pen: e.pointerType === 'pen', mouse: e.pointerType === 'mouse', size: e.width, len: 0, lx: e.clientX, ly: e.clientY, sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: linkAt(x, y, (e.pointerType === 'touch' ? 18 : order[cur].t === P.menu ? 10 : 0) / view.s), palm: e.pointerType === 'touch' && (e.width > 70 || e.timeStamp - lastPen < 500) };
+  if (Z.on && zCorner(x, y)) { act = { ...base, t: 'size', ow: Z.w, oh: zh() }; return; }
   if (Z.on && zHit(x, y)) { act = { ...base, t: 'box', ox: Z.x, oy: Z.y }; return; }
   const writes = !Z.on && S.tool !== 'hand' && (e.pointerType !== 'touch' || touchWrites());
   if (!writes) { act = { ...base, t: 'pan', v: { ...view }, noText: hadText }; return; }
-  const o = S[S.tool], w = SIZES[S.tool][o.w], pr = e.pointerType === 'pen' ? e.pressure || .3 : .55;
+  const o = S[S.tool], w = SIZES[S.tool][o.w], pr = e.pointerType === 'pen' && !S.flatPen ? e.pressure || .3 : .55;
   if (S.tool === 'pen' || S.tool === 'mark') act = { ...base, t: 'draw', it: { k: S.tool, c: o.c, w, p: [+x.toFixed(2), +y.toFixed(2), +pr.toFixed(3)] }, tl: e.timeStamp, v: .5 };
   else if (S.tool === 'erase') { act = { ...base, t: 'erase', r: w / 2, before: items, gone: new Set() }; if (!base.link) eraseAt(x, y); }
   else if (S.tool === 'lasso') { const b = sel?.box; if (b && x > b[0] && x < b[2] && y > b[1] && y < b[3]) act = { ...base, t: 'move', before: items, orig: sel }; else { clearSel(); act = { ...base, t: 'lasso', poly: [[x, y]] }; } }
@@ -307,8 +339,11 @@ function paintLive() { liveRaf ||= requestAnimationFrame(() => { liveRaf = 0; co
 function feed(a, x, y, q, t) {
   const p = a.it.p, n = p.length, d = Math.hypot(x - p[n - 3], y - p[n - 2]) * a.s; a.raw = [x, y]; if (d < .9) return;
   const k = Math.min(1, .55 + d / 10), dt = Math.max(1, t - a.tl); a.tl = t; let pr; const nib = (y - p[n - 2]) * a.s / d * .04;
-  if (a.pen) pr = p[n - 1] + (Math.max(.08, (q || .3) + nib) - p[n - 1]) * .35;                          // Pencil: pressão real, suavizada
-  else { a.v += (d / dt - a.v) * .3; pr = p[n - 1] + (.66 + nib * 1.4 - Math.min(2, a.v) * .08 - p[n - 1]) * .25; }   // dedo: mais fino quando corre
+  if (a.pen) {                                  // caneta sem sensor manda sempre o mesmo valor: aí a pressão é simulada
+    a.lo = Math.min(a.lo ?? q, q); a.hi = Math.max(a.hi ?? q, q); a.n = (a.n || 0) + 1; const f = a.hi - a.lo > .01 ? false : a.n > 11 ? true : S.flatPen;
+    if (f !== S.flatPen) { S.flatPen = f; saveS(); } }
+  if (a.pen && !S.flatPen) pr = p[n - 1] + (Math.max(.08, (q || .3) + nib) - p[n - 1]) * .35;                          // Pencil: pressão real, suavizada
+  else { a.v += (d / dt - a.v) * .3; pr = p[n - 1] + (.66 + nib * 1.4 - Math.min(2, a.v) * .08 - p[n - 1]) * .25; }   // dedo ou caneta sem pressão: mais fino quando corre
   p.push(+(p[n - 3] + (x - p[n - 3]) * k).toFixed(2), +(p[n - 2] + (y - p[n - 2]) * k).toFixed(2), +pr.toFixed(3));
 }
 function finish(a) {                                // fecha no ponto exato e afina as pontas
@@ -322,6 +357,7 @@ function finish(a) {                                // fecha no ponto exato e af
   L.forEach((l, i) => { const f = Math.min(1, .7 + .3 * l / s, .5 + .5 * (T - l) / e); p[i * 3 + 2] = +(p[i * 3 + 2] * f).toFixed(3); }); return a.it;
 }
 function move(e) {
+  if (palms.has(e.pointerId)) return;
   if (ptr.has(e.pointerId)) ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (!act) return;
   if (act.t === 'pinch') { if (ptr.size < 2) return; const [a, b] = [...ptr.values()], r = stage.getBoundingClientRect(), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -334,7 +370,11 @@ function move(e) {
     const s = Math.min(fit * 6, Math.max(fit, act.v.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / act.d)), k = s / act.v.s;
     view = { s, x: m[0] - r.left - (act.m[0] - r.left - act.v.x) * k, y: m[1] - r.top - (act.m[1] - r.top - act.v.y) * k }; clampView(); later(); return; }
   if (e.pointerId !== act.id) return;
+  act.len += Math.hypot(e.clientX - act.lx, e.clientY - act.ly); act.lx = e.clientX; act.ly = e.clientY;
   if (!act.moved && Math.hypot(e.clientX - act.sx, e.clientY - act.sy) > 6) act.moved = true;
+  if (act.t === 'size') {                       // puxar o canto: largura e altura livres, dentro do que cabe na tela
+    const [x, y] = pt(e), [lo, hi] = zLimits(); Z.w = Math.max(70, Math.min(800, W - Z.x, act.ow + x - act.x));
+    Z.h = Math.max(lo * Z.w / zw, Math.min(hi * Z.w / zw, H - Z.y, act.oh + y - act.y)); zBox(); zRender(); return; }
   if (act.t === 'box') { const [x, y] = pt(e); zMove(act.ox + x - act.x, act.oy + y - act.y); return; }
   if (act.t === 'pan') { if (view.s > fit * 1.01) { view.x = act.v.x + e.clientX - act.sx; view.y = act.v.y + e.clientY - act.sy; clampView(); later(); } return; }
   if (act.t === 'draw' && e.pointerType !== 'mouse' && 'ontouchstart' in window && Number.isInteger(e.clientX) && Number.isInteger(e.clientY)) { settlePending(act); act.wait = { clientX: e.clientX, clientY: e.clientY, pressure: e.pressure, timeStamp: e.timeStamp }; return; }
@@ -348,10 +388,10 @@ function move(e) {
   if (act.t === 'move') { const [x, y] = pt(e), m = new Map(act.orig.map(i => [i, shift(i, x - act.x, y - act.y)])); items = act.before.map(i => m.get(i) || i); sel = [...m.values()]; later(); }
 }
 function up(e) {
-  ptr.delete(e.pointerId); const a = act; if (!a) return;
+  ptr.delete(e.pointerId); if (palms.delete(e.pointerId)) return; const a = act; if (!a) return;
   if (a.t === 'pinch' && a.turn) { act = null; ptr.clear(); if (a.swipe && Math.abs(a.dx) > 45 && e.type !== 'pointercancel') { const x = view.x; if (step(a.dx < 0 ? 1 : -1, a.v.x) !== false) return; view.x = x; } if (a.swipe) glide(a.v.x); return; }
   if (a.t === 'pinch') { if (!ptr.size) { act = null; if (halves() && Math.abs(view.s / rest - 1) < .1) { const k = view.x < (vw - W * view.s) / 2 ? 1 : 0; view.s = rest; clampView(); slide(k); } else later(); } return; }
-  if (e.pointerId !== a.id) return; settlePending(a); act = null;
+  if (e.pointerId !== a.id) return; settlePending(a); act = null; if (barLate) { barLate = false; drawBar(); }
   if (a.t === 'pan' && a.moved) later();
   if (a.pen) lastPen = e.timeStamp; else if (a.t === 'pan' && a.palm) return;
   const tap = !a.moved && e.timeStamp - a.t0 < 500;
@@ -362,8 +402,10 @@ function up(e) {
     if (atRest() && halves() && a.moved) slide(cur === 0 ? .5 : view.x < (vw - W * view.s) / 2 ? 1 : 0);
     if (tap && Z.on) { zMove(a.x - Z.w / 2, a.y - zh() / 2, true); return zShow(); }
     if (tap && S.tool === 'text' && !a.noText) return tapText(a);
-    if (!tap && a.moved && !penSeen && !hinted && atRest()) { hinted = true; toast('Escreva com o Apple Pencil. Para usar o dedo, toque em ⋯', 4500); } return; }
+    if (!tap && a.moved && !penSeen && !hinted && atRest()) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; }
+  if (a.t === 'draw' && a.size !== undefined && !a.pen && !a.mouse && !a.moved && e.timeStamp - a.t0 > 700) return later();      // mão parada na tela não vira pontinho
   if (a.t === 'draw') { commit([...items, finish(a)]); if (a.z) zAdvance(a); return; }
+  if (a.t === 'size') { const h = zh() * zw / Z.w; Z.h = 0; S.zoomW = Z.w; S.zoomH = zPad(h) / innerHeight; saveS(); resize(); zShow(); return; }
   if (a.t === 'box') { zShow(); return; }
   if (a.t === 'erase') { if (a.gone.size) { const n = items; items = a.before; commit(n); } return; }
   if (a.t === 'move') { const n = items; items = a.before; if (a.moved) commit(n); else { sel = a.orig; render(); } return; }

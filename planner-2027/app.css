@@ -81,3 +81,7 @@ dialog{border:0;border-radius:16px;padding:20px;max-width:340px;box-shadow:0 10p
 #zpad i{position:absolute;top:0;bottom:0;right:0;width:25%;background:#3478f614;border-left:1px dashed #3478f666;pointer-events:none}
 #zbox{position:absolute;left:0;top:0;border:2px solid #3478f6;border-radius:3px;background:#3478f60d;pointer-events:none}
 .phone #zoom{padding-bottom:0}.phone.wide #ztop button{min-height:34px}.phone.wide #zpad{height:36vh}
+#zbox b{position:absolute;right:-9px;bottom:-9px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:#3478f6;border:2px solid #fff;box-shadow:0 1px 3px #0005}
+#zgrip{align-self:stretch;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:ns-resize}
+#zgrip::before{content:"";width:44px;height:5px;border-radius:3px;background:#0003}
+@media(min-width:1000px) and (max-width:1110px){body:not(.phone) #bar{gap:0 8px}body:not(.phone) #bar .grp button{min-width:39px;padding:0 6px}body:not(.phone) #colors button,body:not(.phone) #sizes button{min-width:34px;padding:0}}

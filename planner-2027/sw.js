@@ -1,5 +1,5 @@
 // Guarda o app e todas as páginas para uso sem internet. Mude V ao atualizar.
-const V = 'planner-2027-v4';
+const V = 'planner-2027-v6';
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(V), p = await (await fetch('planner.json')).json();
   await c.addAll(['./', 'app.css', 'store.js', 'fflate.js', 'app.js', 'planner.json', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', ...p.pages.flatMap(x => [x.img, x.thumb])]);
