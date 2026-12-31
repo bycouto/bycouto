@@ -21,7 +21,7 @@ for (const b of $('tools').children) b.innerHTML = icon(ICONS[b.dataset.tool]);
 let P, W, H, order = [], cur = 0, items = [], undo = [], redo = [];
 let view = { s: 1, x: 0, y: 0 }, fit = 1, rest = 1, // rest = escala de repouso: página inteira, ou meia página com o iPad em pé
   vw = 0, vh = 0, dpr = 1;
-let act = null, sel = null, editing = null, penSeen = false;
+let penAt = null, act = null, sel = null, editing = null, penSeen = false;
 let LINE = '#8a5f47';   // contornos de seleção
 const OLD = ['#2b2926', '#2f5fb3', '#c0392b', '#3d7a4f', '#d9799b', '#f2b632'], COLORS = ['#2b2926', '#43607f', '#a9503d', '#66794a', '#cf8e98', '#dba53f'];
 const SIZES = { pen: [1.1, 1.9, 3.2], mark: [9, 15, 24], erase: [5, 12, 24], text: [13, 18, 26], lasso: [], hand: [] };
@@ -32,7 +32,8 @@ const isPhone = () => Math.min(innerWidth, innerHeight) < 560;
 /* Caneta comum (sem Bluetooth) chega como toque de dedo: enquanto nenhuma caneta "de verdade" aparecer, o toque escreve. */
 const touchWrites = () => !gate() && (S.touch ?? (isPhone() || !S.realPen));
 let barLate = false;   // a barra muda só no fim do traço, para nada andar debaixo da caneta
-const sawPen = e => { penSeen = true; lastPen = e.timeStamp; if (!S.realPen) { S.realPen = barLate = true; saveS(); } };
+/* Caneta que o aparelho reconhece: ela escreve e o dedo mexe na tela, sem precisar da opção. A opção ligada antes disso é desfeita uma vez; se a pessoa ligar de novo, vale o que ela escolheu. */
+const sawPen = e => { penSeen = true; lastPen = e.timeStamp; penAt = [e.clientX, e.clientY]; if (!S.penAuto) { S.penAuto = barLate = true; S.touch = null; saveS(); } if (!S.realPen) { S.realPen = barLate = true; saveS(); } };
 const saveS = () => Store.put('settings', JSON.parse(JSON.stringify(S)));
 const tpl = () => P.pages[order[cur].t];
 
@@ -74,7 +75,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const GATE = true;                                 // pedir conta para escrever
+const GATE = false;                                // pedir conta para escrever: ligar no lançamento
 const VERSAO = 23;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
@@ -567,7 +568,8 @@ $('zm').onclick = () => zScale(1.25); $('zp').onclick = () => zScale(.8);
   g.addEventListener('pointermove', e => { if (e.pointerId !== d?.id) return; S.zoomH = zPad(d.h + d.y - e.clientY) / innerHeight; f ||= requestAnimationFrame(() => { f = 0; resize(); }); });
   const end = e => { if (e.pointerId !== d?.id) return; d = null; saveS(); resize(); zShow(); }; g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
 zpad.addEventListener('pointerdown', e => {
-  if (e.button > 0) return; closePops(); palms.delete(e.pointerId); if (sameNib(e)) { try { zpad.setPointerCapture(e.pointerId); } catch {} return; } if (!act && e.pointerType === 'touch' && last) { zStop(); if (rejoin(e, true)) { try { zpad.setPointerCapture(e.pointerId); } catch {} return; } } if (second(e) || act) return; $('pop').hidden = true; if (e.pointerType === 'pen') sawPen(e);
+  if (e.button > 0) return; closePops(); palms.delete(e.pointerId); if (sameNib(e)) { try { zpad.setPointerCapture(e.pointerId); } catch {} return; } if (!act && e.pointerType !== 'mouse' && last) { zStop(); if (rejoin(e, true)) { try { zpad.setPointerCapture(e.pointerId); } catch {} return; } } if (second(e) || act) return; $('pop').hidden = true; if (e.pointerType === 'pen') sawPen(e);
+  if (penAgain(e)) { zStop(); try { zpad.setPointerCapture(e.pointerId); } catch {} startInk(e, true); act.pen = act.guess = true; return; }
   if (e.pointerType === 'touch') { if (!touchWrites()) { if (!penSeen && !hinted) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; } if (fat(e)) return park(e); if (penSeen && (e.width > 70 || e.timeStamp - lastPen < 800)) return; }
   zStop(); try { zpad.setPointerCapture(e.pointerId); } catch {}
   startInk(e, true);
@@ -594,13 +596,15 @@ function sameNib(e) {
   a.twin = e.pointerId; return true;
 }
 function adopt(a) { ptr.delete(a.id); a.id = a.twin; a.twin = null; if (!a.z) ptr.set(a.id, [a.lx, a.ly]); }   // o toque antigo acabou ou parou: quem segue é o novo
+/* o aparelho às vezes entrega a caneta como se fosse dedo. Quem começa colado onde a caneta acabou de sair, em seguida, é ela; mão parada não conta (ver up) */
+const penAgain = e => e.pointerType === 'touch' && !act && penAt && !S.touch && !gate() && ['pen', 'mark', 'erase'].includes(S.tool) && e.width <= 40 && e.timeStamp - lastPen < 450 && Math.hypot(e.clientX - penAt[0], e.clientY - penAt[1]) < 70;
 function note(a, e) { const h = a.h || [], n = h.length, A = h[Math.max(0, n - 3)], L = h[n - 1], dt = n > 1 ? Math.max(8, L[2] - A[2]) : 1; return { a, p: a.it.p.slice(), t: Math.min(e.timeStamp, performance.now()), x: a.lx, y: a.ly, vx: n > 1 ? (L[0] - A[0]) * a.s / dt : 0, vy: n > 1 ? (L[1] - A[1]) * a.s / dt : 0, page: order[cur].id }; }
 /* o contato voltou logo depois de cair, no rumo em que a caneta ia: reabre o traço que acabou de fechar */
 let last = null;
 function rejoin(e, z) {
   const l = last; last = null; if (!l || l.a.z !== z || S.tool !== l.a.it.k || items[items.length - 1] !== l.it || !undo.length || order[cur].id !== l.page) return false;
   const dt = e.timeStamp - l.t, d = Math.hypot(e.clientX - l.x - l.vx * dt, e.clientY - l.y - l.vy * dt); if (dt < 0 || dt > 60 || d > 9 + .5 * Math.hypot(l.vx, l.vy) * dt || Math.hypot(e.clientX - l.x, e.clientY - l.y) > NEAR) return false;
-  items = undo.pop(); const a = l.a; a.it = { ...a.it, p: l.p }; a.segs = null; a.id = e.pointerId; a.joined = true; act = a; if (!z) ptr.set(a.id, [e.clientX, e.clientY]); histBtns(); render();
+  items = undo.pop(); const a = l.a; a.it = { ...a.it, p: l.p }; a.segs = null; a.id = e.pointerId; a.joined = true; act = a; if (!z && !a.pen) ptr.set(a.id, [e.clientX, e.clientY]); histBtns(); render();
   a.len += Math.hypot(e.clientX - a.lx, e.clientY - a.ly); a.lx = e.clientX; a.ly = e.clientY; feedAt(a, { clientX: e.clientX, clientY: e.clientY, pressure: e.pressure ?? .5, timeStamp: e.timeStamp }); paintLive(); return true;
 }
 /* outro toque chegou durante um traço: true = por enquanto é a mão; false = siga em frente */
@@ -641,7 +645,7 @@ function startInk(e, z, link = null) {
 }
 /* nenhum dedo na tela: se o navegador esqueceu de avisar que um toque acabou, limpa. Tem de ser na hora: depois de uma espera, o próximo traço já começou e seria cortado */
 for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (e.touches.length) return; const a = act; if (a) a.twin = null;
-  if (a && !a.pen && !a.mouse) { if (a.size !== undefined) up({ pointerId: a.id, pointerType: 'touch', type: n === 'touchend' ? 'pointerup' : 'pointercancel', timeStamp: e.timeStamp, clientX: a.lx, clientY: a.ly }); else if (a.t === 'pinch') { act = null; later(); } }
+  if (a && !a.mouse) { if (a.size !== undefined) up({ pointerId: a.id, pointerType: a.pen ? 'pen' : 'touch', type: n === 'touchend' ? 'pointerup' : 'pointercancel', timeStamp: e.timeStamp, clientX: a.lx, clientY: a.ly }); else if (a.t === 'pinch') { act = null; later(); } }
   ptr.clear(); palms.clear(); quiet = false; }, { passive: true });
 function cancelStroke() { if (act?.t === 'erase' && act.gone.size) { items = act.before; } act = null; if (P) later(); }
 const blockTouch = e => { if (!e.target.closest('button,textarea')) e.preventDefault(); };
@@ -651,10 +655,11 @@ function settlePending(a) { if (a?.wait) { const q = a.wait; a.wait = null; feed
 /* Se o navegador parou de mandar o ponteiro mas a caneta continua na tela, o traço segue pelos eventos de toque. quiet: sobrou um dedo de um gesto de dois. */
 let quiet = false;
 function rescue(e) {
-  const t = e.touches[0], z = !!e.target.closest('#zpad'); if (e.touches.length !== 1 || quiet || palms.size || editing || !['pen', 'mark', 'erase'].includes(S.tool) || (z ? !Z.on : Z.on || !touchWrites())) return;
-  const q = { pointerId: 'toque', pointerType: 'touch', width: 1, clientX: t.clientX, clientY: t.clientY, pressure: .5, timeStamp: e.timeStamp, target: e.target }; if (!act) { if (!rejoin(q, z)) startInk(q, z); if (act) act.byTouch = true; return; }
+  const nib = [...e.touches].find(t => t.touchType === 'stylus'), t = nib || e.touches[0], z = !!e.target.closest('#zpad'); if (!nib && (e.touches.length !== 1 || quiet || palms.size) || gate() || editing || !['pen', 'mark', 'erase'].includes(S.tool) || (z ? !Z.on : Z.on || !nib && !touchWrites())) return;
+  if (nib && act && !act.byTouch) { ptr.clear(); act = null; }
+  const q = { pointerId: 'toque', pointerType: 'touch', width: 1, clientX: t.clientX, clientY: t.clientY, pressure: .5, timeStamp: e.timeStamp, target: e.target }; if (!act) { if (!rejoin(q, z)) startInk(q, z); if (act) { act.byTouch = true; if (nib) act.pen = true; } return; }
   const a = act; a.seen = performance.now(); a.len += Math.hypot(q.clientX - a.lx, q.clientY - a.ly); a.lx = q.clientX; a.ly = q.clientY; if (a.len > 6) a.moved = true; if (a.t === 'draw') { feedAt(a, q); paintLive(); } else eraseAt(...a.pt(q)); }
-function fineTouch(e) { blockTouch(e); if (e.target.closest('button,textarea')) return; if (!act || act.byTouch) return rescue(e); const a = act, q = a?.wait; if (!q) return; for (const t of e.changedTouches) if (Math.hypot(t.clientX - q.clientX, t.clientY - q.clientY) < 2) { a.wait = null; feedAt(a, { clientX: t.clientX, clientY: t.clientY, pressure: q.pressure, timeStamp: q.timeStamp }); paintLive(); return; } }
+function fineTouch(e) { blockTouch(e); if (e.target.closest('button,textarea')) return; if (!act || act.byTouch || act.t === 'pan' && !act.pen && [...e.touches].some(t => t.touchType === 'stylus')) return rescue(e); const a = act, q = a?.wait; if (!q) return; for (const t of e.changedTouches) if (Math.hypot(t.clientX - q.clientX, t.clientY - q.clientY) < 2) { a.wait = null; feedAt(a, { clientX: t.clientX, clientY: t.clientY, pressure: q.pressure, timeStamp: q.timeStamp }); paintLive(); return; } }
 for (const el of [stage, $('zpad')]) { el.addEventListener('touchstart', blockTouch, { passive: false }); el.addEventListener('touchmove', fineTouch, { passive: false }); }
 for (const n of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) document.addEventListener(n, e => { if (!e.target.closest?.('textarea,input,select')) e.preventDefault(); }, { passive: false });
 stage.addEventListener('pointerdown', e => {
@@ -662,8 +667,8 @@ stage.addEventListener('pointerdown', e => {
   closePops();
   if (e.pointerType === 'pen') sawPen(e);
   if (e.pointerType === 'touch' && act?.pen) return;                    // palma apoiada
-  palms.delete(e.pointerId); if (sameNib(e) || !act && !ptr.size && e.pointerType === 'touch' && rejoin(e, false)) { try { stage.setPointerCapture(e.pointerId); } catch {} return; } if (second(e)) return;
-  if (fat(e) && touchWrites() && !Z.on && S.tool !== 'hand' && !act) return park(e);
+  palms.delete(e.pointerId); if (sameNib(e) || !act && !ptr.size && e.pointerType !== 'mouse' && !gate() && rejoin(e, false)) { try { stage.setPointerCapture(e.pointerId); } catch {} return; } if (second(e)) return;
+  const again = !Z.on && !ptr.size && penAgain(e); if (fat(e) && touchWrites() && !Z.on && S.tool !== 'hand' && !act) return park(e);
   try { stage.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === 'touch') {
     ptr.set(e.pointerId, [e.clientX, e.clientY]); const palm = e.width > 70 || e.timeStamp - lastPen < 500 || !!act?.palm;
@@ -671,6 +676,7 @@ stage.addEventListener('pointerdown', e => {
       const w = ink && isTouchInk(a0) && a0.id === first ? [trace(first, a0.ev), trace(e.pointerId, [raw(e)], e.width)] : null; act = { t: 'pinch', w, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view }, turn: Math.abs(view.s / rest - 1) < .12 && !palm, dx: 0 }; return; }
     if (ptr.size > 2) { if (!act?.w || act.w.some(q => q.d > 4)) return; for (const q of act.w) { rest4(q); ptr.delete(q.id); } act = null; }   // a mão encosta em dois pontos; o terceiro toque é a caneta
   } else ptr.clear();
+  if (again) { ptr.delete(e.pointerId); anim++; commitText(); startInk(e, false); act.pen = act.guess = true; return; }
   anim++; const hadText = !!editing || S.tool === 'text' && !!sel; commitText();
   const [x, y] = pt(e), base = { pt, s: view.s, id: e.pointerId, pen: e.pointerType === 'pen', mouse: e.pointerType === 'mouse', size: e.width, len: 0, lx: e.clientX, ly: e.clientY, sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: linkAt(x, y, (e.pointerType === 'touch' ? ['pen', 'mark', 'erase'].includes(S.tool) && touchWrites() ? 8 : 18 : order[cur].t === P.menu ? 10 : 0) / view.s), palm: e.pointerType === 'touch' && (e.width > 70 || e.timeStamp - lastPen < 500) };
   if (Z.on && zCorner(x, y)) { act = { ...base, t: 'size', ow: Z.w, oh: zh() }; return; }
@@ -764,7 +770,7 @@ function move(e) {
       const a = [act.lx, act.ly], b = [e.clientX, e.clientY]; palms.delete(r.id); ptr.clear(); ptr.set(act.id, a); ptr.set(r.id, b); act = { t: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view }, turn: false, dx: 0 }; return later(); }
     if (r.fresh && e.timeStamp - r.t0 < 700) { r.len += Math.hypot(e.clientX - r.lx, e.clientY - r.ly); r.lx = e.clientX; r.ly = e.clientY; r.ev.push({ clientX: e.clientX, clientY: e.clientY, pressure: e.pressure, timeStamp: e.timeStamp }); promote(r, e); } return; }
   if (ptr.has(e.pointerId)) ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  if (!act) return;
+  if (!act) return; if (act.pen && e.pointerId === act.id) { penAt = [e.clientX, e.clientY]; lastPen = e.timeStamp; }
   if (act.w) { const [p, q] = act.w, me = p.id === e.pointerId ? p : q.id === e.pointerId ? q : null; if (!me) return; me.ev.push(raw(e)); me.d = Math.max(me.d, Math.hypot(e.clientX - me.ev[0].clientX, e.clientY - me.ev[0].clientY));
     const [m, s] = p.d > q.d ? [p, q] : [q, p]; if (m.d < 10 || s.d < 2.5 && (m.d < (Math.abs(m.t0 - s.t0) > 60 ? 12 : 26) || m.ev.length < 5)) return; if (s.d < 2.5) return inkFrom(m, s, e.timeStamp); act.w = null; }
   if (act.t === 'pinch') { if (ptr.size < 2) return; const [a, b] = [...ptr.values()], r = stage.getBoundingClientRect(), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -829,7 +835,7 @@ function up(e) {
     if (tap && S.tool === 'text' && !a.noText) return tapText(a);
     if (!tap && a.moved && !penSeen && !hinted && atRest()) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; }
   if (a.t === 'draw' && a.size !== undefined && !a.pen && !a.mouse && !a.moved && e.timeStamp - a.t0 > 700) return later();      // mão parada na tela não vira pontinho
-  if (a.t === 'draw') { const keep = isTouchInk(a) && note(a, e); const it = finish(a); commit([...items, it]); if (keep) { last = keep; last.it = it; } if (a.z) zAdvance(a); return; }
+  if (a.t === 'draw') { if (a.guess && !(a.len > 6 && a.len / Math.max(1, e.timeStamp - a.t0) > .04)) return later(); const keep = !a.mouse && note(a, e); const it = finish(a); commit([...items, it]); if (keep) { last = keep; last.it = it; } if (a.z) zAdvance(a); return; }
   if (a.t === 'size') { const h = zh() * zw / Z.w; Z.h = 0; S.zoomW = Z.w; S.zoomH = zPad(h) / innerHeight; saveS(); resize(); zShow(); return; }
   if (a.t === 'box') { zShow(); return; }
   if (a.t === 'erase') { if (a.gone.size) { const n = items; items = a.before; commit(n); } return; }
