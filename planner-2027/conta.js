@@ -2,7 +2,7 @@
 /* Conta: entra com um código recebido por e-mail (sem senha) e liga o Store à nuvem (Supabase, São Paulo).
    A chave abaixo é a pública: quem protege os dados são as regras do banco, que só deixam cada pessoa ver o que é dela. */
 const Conta = (() => {
-  const ABERTA = false;                            // vira true quando o envio de e-mails estiver configurado
+  const ABERTA = true;
   const URL0 = 'https://mfcftauwwrksczahhwpr.supabase.co', KEY = 'sb_publishable_Z5l6ImhQX1eBP6-ZufcWiA_ZJm9xHlw', K = 'bk-conta';
   const read = () => { try { return JSON.parse(localStorage.getItem(K)); } catch { return null; } }, write = s => { try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch {} };
   const fail = (code, status) => Object.assign(new Error(code), { code, status });
