@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 16;
+const VERSAO = 17;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -620,8 +620,10 @@ function startInk(e, z, link = null) {
   if (S.tool === 'erase') { act = { ...base, t: 'erase', r: w / 2, before: items, gone: new Set() }; if (!link) eraseAt(x, y); }
   else { act = { ...base, t: 'draw', it: { k: S.tool, c: o.c, w, ...(S.tool === 'pen' ? { n: o.n } : {}), p: [+x.toFixed(2), +y.toFixed(2), +(S.tool === 'pen' && o.n === 'p' ? .22 : pen && !S.flatPen ? e.pressure || .3 : .5).toFixed(3)] }, tl: e.timeStamp, v: .5 }; paintLive(); }
 }
-/* nenhum dedo na tela: se o navegador esqueceu de avisar que um toque acabou, limpa */
-for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (e.touches.length) return; setTimeout(() => { if (act && !act.pen && !act.mouse && act.size !== undefined && performance.now() - (act.seen || 0) > 60) up({ pointerId: act.id, type: 'pointerup', timeStamp: performance.now(), clientX: act.lx, clientY: act.ly }); ptr.clear(); palms.clear(); }, 80); }, { capture: true, passive: true });
+/* nenhum dedo na tela: se o navegador esqueceu de avisar que um toque acabou, limpa. Tem de ser na hora: depois de uma espera, o próximo traço já começou e seria cortado */
+for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (e.touches.length) return; const a = act;
+  if (a && !a.pen && !a.mouse) { if (a.size !== undefined) up({ pointerId: a.id, pointerType: 'touch', type: n === 'touchend' ? 'pointerup' : 'pointercancel', timeStamp: e.timeStamp, clientX: a.lx, clientY: a.ly }); else if (a.t === 'pinch') { act = null; later(); } }
+  ptr.clear(); palms.clear(); }, { passive: true });
 function cancelStroke() { if (act?.t === 'erase' && act.gone.size) { items = act.before; } act = null; if (P) later(); }
 const blockTouch = e => { if (!e.target.closest('button,textarea')) e.preventDefault(); };
 /* Safari antigo arredonda o ponteiro para pixels inteiros; o evento de toque que vem logo depois traz a posição fina. */
@@ -699,8 +701,8 @@ function feed(a, x, y, q, t) {
 }
 function finish(a) {                                // fecha no ponto exato e afina as pontas
   const p = a.it.p, n = p.length; if (a.raw && Math.hypot(a.raw[0] - p[n - 3], a.raw[1] - p[n - 2]) > .15) p.push(+a.raw[0].toFixed(2), +a.raw[1].toFixed(2), p[n - 1]);
-  if (p.length < 12) return a.it; if (a.it.k !== 'pen') { a.it.p = smooth(p, 2.4 / a.s); return a.it; }
-  a.it.p = smooth(p, 2.4 / a.s); return taper(a.it);
+  if (p.length < 12) return a.it; if (a.it.k !== 'pen') { a.it.p = smooth(p, 1.6 / a.s); return a.it; }
+  a.it.p = smooth(p, 1.6 / a.s); return taper(a.it);
 }
 /* Acabamento: tira a ondulação miúda da mão e do sensor sem encolher as voltas (Taubin) e sem arredondar as quinas de verdade. */
 function smooth(p, h) {
@@ -709,7 +711,7 @@ function smooth(p, h) {
   const e = S[S.length - 1], z = P[P.length - 1]; if (Math.hypot(e[0] - z[0], e[1] - z[1]) < h * .5 && P.length > 1) P.pop(); P.push(e.slice());
   const n = P.length; if (n < 7) return p; const K = 3, turn = P.map((b, i) => { if (i < K || i >= n - K) return 0; const a = P[i - K], c = P[i + K], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1]; return Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)); });
   const pin = turn.map((t, i) => i === 0 || i === n - 1 || t > 1.25 && t >= turn[i - 1] && t >= turn[i + 1]);
-  for (let k = 0; k < 12; k++) { const f = k % 2 ? -.53 : .5, Q = P.map(q => q.slice()); for (let i = 1; i < n - 1; i++) { if (!pin[i]) for (const d of [0, 1]) P[i][d] += f * ((Q[i - 1][d] + Q[i + 1][d]) / 2 - Q[i][d]); if (!(k % 2)) P[i][2] += .5 * ((Q[i - 1][2] + Q[i + 1][2]) / 2 - Q[i][2]); } }
+  for (let k = 0; k < 8; k++) { const f = k % 2 ? -.53 : .5, Q = P.map(q => q.slice()); for (let i = 1; i < n - 1; i++) { if (!pin[i]) for (const d of [0, 1]) P[i][d] += f * ((Q[i - 1][d] + Q[i + 1][d]) / 2 - Q[i][d]); if (!(k % 2)) P[i][2] += .5 * ((Q[i - 1][2] + Q[i + 1][2]) / 2 - Q[i][2]); } }
   const out = []; let from = -9; P.forEach((q, i) => { if (pin[i] || i - from >= 3 && !pin[i + 1]) { out.push(+q[0].toFixed(2), +q[1].toFixed(2), +q[2].toFixed(3)); from = i; } }); return out;
 }
 function taper(it) {                              // pontas: a esferográfica termina redonda, o pincel afina bem
