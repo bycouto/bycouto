@@ -74,7 +74,9 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const OPENING = 1400;
+const VERSAO = 13;
+let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
+const OPENING = BACK ? 0 : 1400;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
   const o = $('open'), im = new Image(), end = () => { o.classList.add('off'); setTimeout(() => o.remove(), 500); }; let t = setTimeout(end, OPENING + 1800); o.onclick = end;
   im.onload = () => { dyeTo(o.firstElementChild, im); o.classList.add('on'); clearTimeout(t); t = setTimeout(end, OPENING); }; im.onerror = end; if (OPENING) im.src = 'pages/01.webp'; else o.remove(); }
@@ -882,6 +884,17 @@ $('pkDel').onclick = async () => { if (picked.size >= order.length) return toast
   if (here) await go(order.indexOf(to)); order = order.filter(o => !picked.has(o.id)); cur = order.indexOf(to); await saveOrder(); for (const o of gone) { steps.delete(o.id); await Store.remove(o.id); } picked.clear(); drawGrid(); drawBar(); toast(gone.length > 1 ? 'Páginas apagadas' : 'Página apagada'); };
 $('pkBack').onclick = async () => { const m = missing(); await putBack(m); drawGrid(); drawBar(); toast(m.length > 1 ? m.length + ' páginas de volta, em branco' : 'Página de volta, em branco'); };
 
+/* ---------- atualização: procura versão nova ao abrir e ao voltar para o app, e só troca quando ninguém está no meio de algo ---------- */
+function updates(sw) {
+  const had = !!sw.controller; let reg, used = false, ready = false;
+  const calm = () => !editing && !act && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable;
+  const swap = () => { if (!ready || !calm()) return; ready = false; try { sessionStorage.setItem('bk-volta', '1'); } catch {} location.reload(); };
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { used = true; }, { capture: true, once: true });
+  sw.addEventListener('controllerchange', () => { if (!had) return; ready = true; if (!used) swap(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (ready) swap(); else reg?.update().catch(() => {}); });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; }).catch(() => {});
+}
+
 /* ---------- início ---------- */
 (async () => {
   P = await (await fetch('planner.json')).json(); W = P.w; H = P.h; pageEl.style.width = W + 'px'; pageEl.style.height = H + 'px'; P.pages[0].links.push([375, 300, 375, 200, P.menu]);   // tocar no título da capa abre o menu
@@ -898,9 +911,10 @@ $('pkBack').onclick = async () => { const m = missing(); await putBack(m); drawG
     const mine = new Set(document.body.children), hide = () => { for (const p of [document.body, document.documentElement]) for (const n of p.children) if (n !== document.head && n !== document.body && !mine.has(n) && !['SCRIPT', 'STYLE', 'LINK', 'A'].includes(n.tagName)) n.style.setProperty('display', 'none', 'important'); };
     const o = new MutationObserver(hide); o.observe(document.body, { childList: true }); o.observe(document.documentElement, { childList: true }); hide(); }
   new ResizeObserver(resize).observe(stage); resize();
-  cur = Math.max(0, order.findIndex(o => o.id === (order.some(q => q.id === S.wrote) ? S.wrote : S.last))); await go(cur);
+  cur = Math.max(0, order.findIndex(o => o.id === (!BACK && order.some(q => q.id === S.wrote) ? S.wrote : S.last))); await go(cur);
   Store.on(refresh, s => { if (s === 'full') toast(STATE.full, 6000); $('state').textContent = STATE[s]; }); Store.connect().catch(() => {}); contaStart();
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator && isSecureContext && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+  $('ver').textContent = 'Versão ' + VERSAO;
+  if ('serviceWorker' in navigator && isSecureContext && !window.claude) updates(navigator.serviceWorker);
 })().catch(e => { console.error(e); toast('Não foi possível abrir o planner'); });
 }
