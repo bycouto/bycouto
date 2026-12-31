@@ -664,7 +664,7 @@ $('clear').onclick = () => { $('pop').hidden = true; if (items.length) { clearSe
 async function dump() { const pages = {}; for (const o of order) { await Store.pull(o.id); const v = await Store.load(o.id); if (v?.length) pages[o.id] = v; }
   const media = {}, stickers = (await Store.load('stickers')) || []; for (const i of [...Object.values(pages).flat(), ...stickers]) if (i.a && !i.a.startsWith('s:') && !media[i.a]) { let v = await Store.load(i.a); if (!v) { await Store.pull(i.a); v = await Store.load(i.a); } if (v) media[i.a] = v; }
   return { app: 'planner-2027', order, pages, media, stickers }; }
-$('save').onclick = async () => { $('pop').hidden = true; const d = new Date(), n = `planner-2027-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}.json`;
+$('save').onclick = async () => { $('pop').hidden = true; const d = new Date(), n = `bk-planner-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}.json`;
   toast('Preparando o backup…', 9000); let text; try { text = JSON.stringify(await dump()); } catch { return toast('Sem conexão para juntar todas as páginas. Tente de novo'); }
   const dl = window.claude?.use && await claude.use('downloads');
   if (dl) { try { await dl.save({ filename: n, data: text }); toast('Backup salvo'); } catch { toast('O backup não foi salvo'); } return; }
