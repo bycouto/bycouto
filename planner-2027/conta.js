@@ -2,7 +2,7 @@
 /* Conta: entra com um código recebido por e-mail (sem senha) e liga o Store à nuvem (Supabase, São Paulo).
    A chave abaixo é a pública: quem protege os dados são as regras do banco, que só deixam cada pessoa ver o que é dela. */
 const Conta = (() => {
-  const ABERTA = true;
+  const ABERTA = true, KP = 'bk-chave';
   const URL0 = 'https://mfcftauwwrksczahhwpr.supabase.co', KEY = 'sb_publishable_Z5l6ImhQX1eBP6-ZufcWiA_ZJm9xHlw', K = 'bk-conta';
   const read = () => { try { return JSON.parse(localStorage.getItem(K)); } catch { return null; } }, write = s => { try { s ? localStorage.setItem(K, JSON.stringify(s)) : localStorage.removeItem(K); } catch {} };
   const fail = (code, status) => Object.assign(new Error(code), { code, status });
@@ -30,13 +30,16 @@ const Conta = (() => {
     putPic: (id, u) => api(box(id), { body: u, type: 'application/octet-stream', timeout: 90000 }),
     getPic: async id => new Uint8Array(await (await api(box(id), { method: 'GET', timeout: 90000 })).arrayBuffer())
   };
+  let door = null; const shut = () => { door = null; try { localStorage.removeItem(KP); } catch {} };
   return {
     cloud, on: () => !window.claude && (ABERTA || !!read()?.r), me: read, ready: () => !!read()?.r,
     code: email => http('/auth/v1/otp', { body: { email, create_user: true, data: { privacidade: '2026-12-31' } } }),
     enter: async (email, token) => keep(await (await http('/auth/v1/verify', { body: { type: 'email', email, token } })).json()),
     access: async () => (await (await api('/rest/v1/access?select=trial_until,paid_until', { method: 'GET' })).json())[0],
+    /* chave que abre os arquivos das páginas: vem uma vez, com a conta, e fica no aparelho para usar sem internet */
+    pageKey: () => door ||= (async () => { let k = null; try { k = localStorage.getItem(KP); } catch {} if (!k) { k = await (await api('/rest/v1/rpc/pagina_chave', { body: {} })).json(); if (!k) throw fail('login', 401); try { localStorage.setItem(KP, k); } catch {} } return crypto.subtle.importKey('raw', Uint8Array.from(atob(k), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']); })().catch(e => { door = null; throw e; }),
     sale: async b => (await api('/functions/v1/comprar', { body: b, timeout: 45000 })).json(),
-    leave: async () => { await api('/auth/v1/logout?scope=local').catch(() => {}); write(null); },
-    erase: async () => { await api('/functions/v1/apagar-conta', { body: {}, timeout: 90000 }); write(null); }
+    leave: async () => { await api('/auth/v1/logout?scope=local').catch(() => {}); shut(); write(null); },
+    erase: async () => { await api('/functions/v1/apagar-conta', { body: {}, timeout: 90000 }); shut(); write(null); }
   };
 })();

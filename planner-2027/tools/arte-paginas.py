@@ -23,11 +23,15 @@ def marca(p, ano):
         N = calendar.monthrange(ano, m)[1]; assert sorted(cel[m]) == list(range(1, N + 1)) and all(len(v) == 1 for v in cel[m].values()), (ano, m, sorted(cel[m]))
         x0 = min(v[0][0] for v in cel[m].values())
         for n, v in cel[m].items(): w = (datetime.date(ano, m, n).weekday() + 1) % 7; assert round((v[0][0] - x0) / 26.6) == w, (ano, m, n)
-    f = pymupdf.Font(fontfile=font); y = 296
-    p.insert_font('mont', fontfile=font); p.insert_text((152 / K, y / K), 'FERIADOS', fontsize=7.6, fontname='mont', color=(0, 0, 0)); p.insert_text((152 / K, (y + 13) / K), 'NACIONAIS', fontsize=7.6, fontname='mont', color=(0, 0, 0)); y += 38
-    for m, n, nome in feriados(ano):
-        x, c = cel[m][n][0]; p.draw_circle((x / K, c / K), 9.6 / K, color=red, width=.75)
-        p.insert_text((152 / K, y / K), f'{n:02}/{m:02}', fontsize=7.6, fontname='mont', color=red); p.insert_text((152 / K, (y + 12) / K), nome, fontsize=6.4, fontname='mont', color=(.29,) * 3); assert f.text_length(nome, 6.4) * K < 92, nome; y += 33
+    f = pymupdf.Font(fontfile=font); y = 288; P = pascoa(ano); d = lambda n: P + datetime.timedelta(n); cinza = (.42,) * 3
+    def linha(t, z, c, dy): nonlocal y; assert f.text_length(t, z) * K < 94, t; p.insert_text((152 / K, y / K), t, fontsize=z, fontname='mont', color=c); y += dy
+    def volta(m, n, **k): x, c = cel[m][n][0]; p.draw_circle((x / K, c / K), 9.6 / K, width=.75, **k)
+    p.insert_font('mont', fontfile=font); linha('FERIADOS', 7.6, (0, 0, 0), 13); linha('NACIONAIS', 7.6, (0, 0, 0), 20)
+    for m, n, nome in feriados(ano): volta(m, n, color=red); linha(f'{n:02}/{m:02}', 7.6, red, 11.5); linha(nome, 6.4, (.29,) * 3, 17.5)
+    y += 8; linha('PONTO', 7.6, (0, 0, 0), 13); linha('FACULTATIVO', 7.6, (0, 0, 0), 20); S, T, Q, C = d(-48), d(-47), d(-46), d(60)
+    for x in (S, T, Q, C): volta(x.month, x.day, color=cinza, dashes='[2 1.6] 0')
+    for q, nome in ((f'{S:%d/%m} e {T:%d/%m}', 'Carnaval'), (f'{Q:%d/%m}', 'Cinzas (até 14h)'), (f'{C:%d/%m}', 'Corpus Christi')): linha(q, 7.6, cinza, 11.5); linha(nome, 6.4, (.29,) * 3, 17.5)
+    assert y < 794, y
 trocar(doc, nums, None, open(papel, 'rb').read(), 1)
 if d == 'a': marca(doc[2], 2027); marca(doc[3], 2028)
 for n, p in zip(nums, doc):

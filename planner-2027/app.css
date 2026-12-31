@@ -199,3 +199,4 @@ dialog{background:var(--card);color:var(--ink)}
 input,textarea,select{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #conta a.go{color:var(--bar)}#conta{margin-top:max(12px,env(safe-area-inset-top))}
 dialog.flat{position:fixed;inset:0;bottom:auto;z-index:60;margin-left:auto;margin-right:auto;box-shadow:0 0 0 200vmax #0004,0 6px 24px #2b292633!important}
+html.kb #conta[open]{max-height:calc(100% - var(--kb) - 20px);overflow:auto;margin-top:8px}

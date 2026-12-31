@@ -75,8 +75,8 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const GATE = false;                                // pedir conta para escrever: ligar no lançamento
-const VERSAO = 26;
+const GATE = true;                                 // pedir conta para escrever e para ver mais que a amostra
+const VERSAO = 27;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -145,7 +145,7 @@ function openOpts() {
 /* O painel de texto fica sempre à vista: em cima, ou logo acima do teclado quando o texto está no alto. Se o teclado cobrir o texto, a página sobe. */
 const vv = window.visualViewport; let lift = 0;
 function placeOpts() {
-  const box = $('opts'), b = box.hidden || !box.classList.contains('fonts') ? null : box, H0 = document.documentElement.clientHeight, off = vv?.offsetTop || 0, h = Math.min(H0, vv && vv.scale < 1.05 ? vv.height : H0);
+  const box = $('opts'), b = box.hidden || !box.classList.contains('fonts') ? null : box, H0 = document.documentElement.clientHeight, off = vv?.offsetTop || 0, h = Math.min(H0, vv && vv.scale < 1.05 ? vv.height : H0) - Teclado.h;
   let r = null; if (editing) { const q = editing.a.getBoundingClientRect(); r = [q.top + lift, q.bottom + lift]; } else if (sel?.box) { const t = stage.getBoundingClientRect().top + view.y; r = [t + sel.box[1] * view.s, t + sel.box[3] * view.s]; }
   const ph = b ? b.offsetHeight + 8 : 0, bar = document.body.classList.contains('phone') ? $('work').getBoundingClientRect().top + lift : $('bar').offsetHeight, T = Math.max(bar, off) + 6, B = off + h - 6 - (isPhone() && !editing && innerHeight > innerWidth ? $('tools').offsetHeight + $('style').offsetHeight : 0); let up = 0, top = T;
   if (r) { if (editing) up = Math.max(0, r[1] - B + 12); if (r[0] - up < T + ph + 46) { top = B - ph + 8; up = editing ? Math.max(0, r[1] - top + 12) : 0; } }
@@ -153,6 +153,7 @@ function placeOpts() {
   if (b) { b.style.top = Math.round(top) + 'px'; b.style.bottom = 'auto'; }
 }
 for (const n of ['resize', 'scroll']) vv?.addEventListener(n, () => { if (!editing) return; if (n === 'resize' && (scrollY || vv.offsetTop)) scrollTo(0, 0); placeOpts(); });
+addEventListener('teclado', () => { if (editing) placeOpts(); });
 for (const n of ['pointerdown', 'mousedown']) for (const i of ['opts', 'style']) $(i).addEventListener(n, e => { if (editing) e.preventDefault(); });   // não fecha o teclado
 $('sty').onclick = () => { $('pop').hidden = $('opts').hidden = true; $('styBox').classList.toggle('open'); };
 $('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const again = b.dataset.tool === S.tool, was = !$('opts').hidden; closePops(); if (b.dataset.tool === 'img') return pickImage(false); if (b.dataset.tool === 'stick') return openStickers(); if (b.dataset.tool === 'zoom') return zToggle(); if (!['pen', 'mark', 'erase'].includes(b.dataset.tool)) zToggle(false); commitText(); clearSel(); S.tool = b.dataset.tool; drawBar(); saveS(); if (!(was && again) && (S.tool === 'text' || S.tool === 'pen' && again)) openOpts(); };
@@ -300,13 +301,21 @@ let nav = 0;
 const steps = new Map();
 async function go(i, k = 0) {
   if (i < 0 || i >= order.length) return;
-  if (i !== cur && peek(order[i].id)) { settle(view.x < (vw - W * view.s) / 2 ? 1 : 0); return gateAsk(); }
+  if (i !== cur && peek(order[i])) { settle(view.x < (vw - W * view.s) / 2 ? 1 : 0); return gateAsk(); }
   commitText(); clearSel(); cancelStroke(); const my = ++nav; const o = order[i];
   const got = await Store.load(o.id); if (my !== nav) return;
   steps.set(order[cur].id, { items, undo, redo }); const h = steps.get(o.id), same = h && h.items === got;   // cada página lembra o que dá para desfazer
   cur = i; items = got || []; undo = same ? h.undo : []; redo = same ? h.redo : []; S.last = o.id; saveS();
-  bg.src = P.pages[o.t].img; anim++; settle(i === 0 ? .5 : k); zShow(true); render(); drawBar(); toast(label(i)); refresh(o.id);
-  for (const n of [i - 1, i + 1]) if (order[n]) new Image().src = P.pages[order[n].t].img;
+  const im = P.pages[o.t].img, had = art.get(im) || (sealed(o.t) ? '' : im); bg.src = had || P.pages[o.t].thumb; anim++; settle(i === 0 ? .5 : k); zShow(true); render(); drawBar(); toast(label(i)); refresh(o.id);
+  if (!had) sheet(o.t).then(u => { if (my === nav) bg.src = u; }, () => { if (my === nav && !gate()) toast(navigator.onLine && !Conta.ready() ? 'Entre de novo na sua conta para abrir as páginas' : 'Conecte à internet uma vez para abrir as páginas', 4000); });
+  for (const n of [i - 1, i + 1]) if (order[n]) { const t = order[n].t; if (sealed(t)) sheet(t).catch(() => {}); else new Image().src = P.pages[t].img; }
+}
+/* No site, as páginas fora da amostra vão embaralhadas (.bk, ver tools/pacote.js) e só abrem com a chave da conta. Enquanto abre, aparece a miniatura */
+const art = new Map(), sealed = t => P.pages[t].img.endsWith('.bk'), opening = new Map();
+function sheet(t) {
+  const f = P.pages[t].img; if (art.has(f)) return Promise.resolve(art.get(f)); if (opening.has(f)) return opening.get(f);
+  const w = (async () => { if (!Conta.me()?.id) throw Error('sem conta'); const k = await Conta.pageKey(), r = await fetch(f); if (!r.ok) throw Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), u = URL.createObjectURL(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, k, b.subarray(12))], { type: 'image/webp' })); art.set(f, u); return u; })().finally(() => opening.delete(f));
+  opening.set(f, w); return w;
 }
 // A conta tem versão mais nova: mostra sem interromper quem está escrevendo.
 async function refresh(id) {
@@ -929,7 +938,7 @@ function keepEnd(a) { const me = Conta.me(); if (a && me?.id) lsPut(K_END, { id:
 const seeEnd = () => Conta.access().then(keepEnd).catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Conta.on() && Conta.ready()) seeEnd(); });
 /* visita: true quando já folheou as páginas de amostra. Quem escreveu antes de existir conta continua vendo tudo o que é seu */
-function peek(id) { if (gate() !== 'visit' || S.wrote) return false; const v = lsGet(K_SEEN) || []; if (v.includes(id)) return false; if (v.length >= PEEK) return true; lsPut(K_SEEN, [...v, id]); return false; }
+function peek({ id, t }) { if (gate() !== 'visit') return false; if (sealed(t)) return true; if (S.wrote) return false; const v = lsGet(K_SEEN) || []; if (v.includes(id)) return false; if (v.length >= PEEK) return true; lsPut(K_SEEN, [...v, id]); return false; }
 let gateAt = 0;
 function gateAsk() { if ($('conta').open || Date.now() - gateAt < 400) return; const g = gate(); if (!g) return; closePops(); $('acct').onclick(); $('conta').addEventListener('close', () => { gateAt = Date.now(); }, { once: true });
   if (g === 'visit') { $('ctT').textContent = 'Crie sua conta grátis'; contaSay('Para escrever e ver todas as páginas, entre com seu e-mail. Se você já tem conta, é o mesmo caminho.'); }
@@ -1002,10 +1011,10 @@ for (const n of ['click', 'pointerdown', 'touchstart', 'keydown']) document.addE
   for (const [t, n] of [[2, 'Calendário'], [72, 'Metas'], ...'JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ'.split(' ').map((m, i) => [4 + 4 * i, m])]) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => goT(t); $('months').append(b); }
   if (!window.claude) {                          // hospedagem própria: o Netlify põe uma tarja sobre a página de quem é dono do site, bem onde a mão apoia
     const st = document.createElement('style'); st.textContent = 'iframe,[id*=netlify],[class*=netlify],[data-netlify-deploy-id]{display:none!important}'; document.head.append(st);
-    const mine = new Set(document.body.children), hide = () => { for (const p of [document.body, document.documentElement]) for (const n of p.children) if (n !== document.head && n !== document.body && !mine.has(n) && !['SCRIPT', 'STYLE', 'LINK', 'A'].includes(n.tagName)) n.style.setProperty('display', 'none', 'important'); };
+    const mine = new Set(document.body.children), hide = () => { for (const p of [document.body, document.documentElement]) for (const n of p.children) if (n !== document.head && n !== document.body && !mine.has(n) && n.id !== 'kb' && !['SCRIPT', 'STYLE', 'LINK', 'A'].includes(n.tagName)) n.style.setProperty('display', 'none', 'important'); };
     const o = new MutationObserver(hide); o.observe(document.body, { childList: true }); o.observe(document.documentElement, { childList: true }); hide(); }
   new ResizeObserver(resize).observe(stage); resize();
-  cur = Math.max(0, order.findIndex(o => o.id === (!BACK && order.some(q => q.id === S.wrote) ? S.wrote : S.last))); await go(cur); ready = true;
+  cur = Math.max(0, order.findIndex(o => o.id === (!BACK && order.some(q => q.id === S.wrote) ? S.wrote : S.last))); if (gate() === 'visit' && sealed(order[cur].t)) cur = 0; await go(cur); ready = true;
   Store.on(refresh, s => { if (s === 'full') toast(STATE.full, 6000); $('state').textContent = STATE[s]; }); Store.connect().catch(() => {}); contaStart();
   navigator.storage?.persist?.().catch(() => {});
   $('ver').textContent = 'Versão ' + VERSAO;

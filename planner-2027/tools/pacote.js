@@ -1,8 +1,12 @@
 // Monta a pasta que vai para o site: node tools/pacote.js <destino>. Gera arquivos.js (lista + sha-256) e o V do sw.js.
 const fs = require('fs'), path = require('path'), { createHash } = require('crypto'), from = path.join(__dirname, '..'), to = process.argv[2]; if (!to) throw Error('falta a pasta de destino');
-const only = ['index.html', 'app.css', 'fflate.js', 'store.js', 'conta.js', 'stickers-arte.js', 'stickers.js', 'app.js', 'guia.js', 'privacidade.html', 'caneta.html', 'termos.html', 'entrar.html', 'planner.json', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const only = ['index.html', 'app.css', 'fflate.js', 'store.js', 'conta.js', 'teclado.js', 'stickers-arte.js', 'stickers.js', 'app.js', 'guia.js', 'privacidade.html', 'caneta.html', 'termos.html', 'entrar.html', 'planner.json', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 const all = [...only, ...['fonts', 'stickers', 'pages'].flatMap(d => fs.readdirSync(path.join(from, d), { recursive: true }).map(f => d + '/' + f).filter(f => fs.statSync(path.join(from, f)).isFile()))];
 const sha = b => createHash('sha256').update(b).digest('hex'), list = [];
-for (const f of all) { const b = fs.readFileSync(path.join(from, f)), t = path.join(to, f); fs.mkdirSync(path.dirname(t), { recursive: true }); fs.writeFileSync(t, b); list.push([f === 'index.html' ? './' : f, sha(b)]); }
+/* Páginas fora da amostra (as 8 primeiras) saem embaralhadas com AES-256-GCM: 12 bytes de iv + dados + etiqueta. A chave fica no banco (private.paginas_chave) e vem em BK_CHAVE, um arquivo fora do repositório. */
+const { createCipheriv } = require('crypto'), KEY = Buffer.from(fs.readFileSync(process.env.BK_CHAVE || '', 'utf8').trim(), 'base64'); if (KEY.length !== 32) throw Error('BK_CHAVE inválida');
+const shut = f => /^pages\/\d+\.webp$/.test(f) && +f.slice(6, -5) > 8, plan = JSON.parse(fs.readFileSync(path.join(from, 'planner.json'))); for (const p of plan.pages) if (shut(p.img)) p.img = p.img.replace('.webp', '.bk');
+const seal = b => { const iv = createHash('sha256').update(b).digest().subarray(0, 12), c = createCipheriv('aes-256-gcm', KEY, iv), d = Buffer.concat([c.update(b), c.final()]); return Buffer.concat([iv, d, c.getAuthTag()]); };
+for (const g of all) { let b = fs.readFileSync(path.join(from, g)), f = g; if (g === 'planner.json') b = Buffer.from(JSON.stringify(plan)); if (shut(g)) { b = seal(b); f = g.replace('.webp', '.bk'); } const t = path.join(to, f); fs.mkdirSync(path.dirname(t), { recursive: true }); fs.writeFileSync(t, b); list.push([f === 'index.html' ? './' : f, sha(b)]); }
 const js = `const ARQUIVOS = ${JSON.stringify(list)};\n`, sw = fs.readFileSync(path.join(from, 'sw.js'), 'utf8'); fs.writeFileSync(path.join(to, 'arquivos.js'), js); fs.writeFileSync(path.join(to, 'sw.js'), sw.replace("'planner-2027-0'", `'planner-2027-${sha(js + sw).slice(0, 12)}'`));
 console.log(list.length, 'arquivos');
