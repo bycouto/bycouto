@@ -1,0 +1,11 @@
+// Mede cada desenho no navegador e grava stickers-arte.js já aparado. Uso: node tools/stickers-medir.js art.json stickers-arte.js
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => { const b = await chromium.launch(), p = await b.newPage(), A = JSON.parse(fs.readFileSync(process.argv[2])); await p.setContent('<svg id=s xmlns="http://www.w3.org/2000/svg" width=600 height=600></svg>');
+  const out = await p.evaluate(A => A.map(([n, defs, cut, body, edge]) => { const s = document.getElementById('s');
+    const edged = cut.replace(/ (fill|opacity|stroke-dasharray)="(?!none)[^"]*"/g, (m, k) => k === 'fill' ? ' fill="#fff"' : '').replace(/ stroke="[^"]*"/g, ' stroke="#fff"').replace(/ stroke-width="([^"]*)"/g, (m, w) => ` stroke-width="${+w + edge * 2}"`).replace(/<(path|rect|circle|ellipse)(?![^>]*stroke=)/g, `<$1 stroke="#fff" stroke-width="${edge * 2}"`);
+    const inner = `<defs>${defs}</defs><g stroke-linecap="round" stroke-linejoin="round">${edge ? edged : ''}${body}</g>`; s.innerHTML = inner; let x = 1e9, y = 1e9, X = -1e9, Y = -1e9; const inv = s.getScreenCTM().inverse();
+    for (const e of s.querySelectorAll('path,rect,circle,ellipse')) { if (e.closest('defs,[clip-path]') && !e.closest('[clip-path]')) continue; if (e.closest('defs')) continue; if (e.closest('[clip-path]') && edge) continue; const g = e.getBBox(), w = e.getAttribute('stroke') && e.getAttribute('stroke') !== 'none' ? +(e.getAttribute('stroke-width') || 0) / 2 : 0, m = inv.multiply(e.getScreenCTM()); if (!g.width && !g.height) continue;
+      for (const [a, c] of [[g.x - w, g.y - w], [g.x + g.width + w, g.y - w], [g.x - w, g.y + g.height + w], [g.x + g.width + w, g.y + g.height + w]]) { const u = m.a * a + m.c * c + m.e, v = m.b * a + m.d * c + m.f; x = Math.min(x, u); y = Math.min(y, v); X = Math.max(X, u); Y = Math.max(Y, v); } }
+    if (!edge) { x = 0; y = 0; X = 224; Y = 42; }
+    return [n, Math.floor(x) - 1, Math.floor(y) - 1, Math.ceil(X - x) + 3, Math.ceil(Y - y) + 3, inner]; }), A);
+  fs.writeFileSync(process.argv[3], '/* Gerado por tools/stickers.py e tools/stickers-medir.js. [nome, x, y, largura, altura, desenho] */\nconst STICKER_ART = ' + JSON.stringify(out) + ';\n'); console.log(out.length, 'stickers'); await b.close(); })();

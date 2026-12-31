@@ -59,7 +59,7 @@ const Store = (() => {
     catch (e) { setState(e?.code === 'quota_exceeded' ? 'full' : 'local'); wait = Math.min(60000, wait * 2 || 4000); timer = setTimeout(flush, wait); }
     busy = false; if (queue.size && !timer) timer = setTimeout(flush, 800);
   }
-  async function save(id, items) { const r = mem.get('page:' + id) || await get('page:' + id); mem.set('page:' + id, { ...r, items, rev: Date.now(), base: r?.base || 0, dirty: true }); local.add('page:' + id); clearTimeout(lt); lt = setTimeout(writeLocal, 350); later(id); }
+  async function save(id, items) { const r = mem.get('page:' + id) || await get('page:' + id); mem.set('page:' + id, { ...r, items, rev: Date.now(), base: r?.base || 0, dirty: true }); local.add('page:' + id); clearTimeout(lt); lt = setTimeout(writeLocal, 900); later(id); }
   function writeLocal() { clearTimeout(lt); const w = []; for (const k of local) { local.delete(k); if (mem.has(k)) w.push(put(k, mem.get(k))); } return Promise.all(w); }
   /* saindo do app: o banco pode não terminar a tempo, então o que falta vai também para uma cópia imediata, conferida na próxima abertura */
   function leave() {

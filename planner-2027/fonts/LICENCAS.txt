@@ -1,0 +1,40 @@
+== architects-daughter
+Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== kalam
+Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== indie-flower
+Copyright 2010 The Indie Flower Authors (kimberlygeswein.com),
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== shadows-into-light-two
+Copyright (c) 2012, Kimberly Geswein (kimberlygeswein.com)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== patrick-hand
+Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== coming-soon
+
+                                 Apache License
+                           Version 2.0, January 2004
+== caveat
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== caprasimo
+Copyright 2023 The Caprasimo Project Authors (https://github.com/docrepair-fonts/caprasimo-fonts).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== dm-serif-display
+Copyright 2014-2018 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries. Copyright 2019 Google LLC.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== yellowtail
+
+                                 Apache License
+                           Version 2.0, January 2004

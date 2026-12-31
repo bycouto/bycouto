@@ -31,8 +31,10 @@
     <button data-tool="zoom" aria-label="Janela de zoom para escrever"></button>
     <button data-tool="lasso" aria-label="Laço: selecionar e mover"></button>
     <button data-tool="text" aria-label="Texto digitado"></button>
+    <button data-tool="img" aria-label="Inserir imagem"></button>
+    <button data-tool="stick" aria-label="Stickers"></button>
   </div>
-  <div class="grp" id="style"><div id="colors"></div><div id="sizes"></div></div>
+  <div class="grp" id="style"><button id="sty" aria-label="Cor e espessura"></button><div id="styBox"><div id="colors"></div><div id="sizes"></div></div></div>
   <div class="grp" id="acts">
     <button id="fit" aria-label="Alternar entre meia página e página inteira"></button>
     <button id="more" aria-label="Mais opções" aria-haspopup="true"></button>
@@ -43,7 +45,7 @@
 <main id="stage">
   <div id="page"><img id="bg" alt="" draggable="false"></div>
   <canvas id="ink"></canvas><canvas id="live"></canvas>
-  <div id="sel" hidden><button id="selDel">Apagar</button><button id="selDup">Duplicar</button><button id="selCol">Aplicar cor</button></div>
+  <div id="sel" hidden><button id="selDel">Apagar</button><button id="selDup">Duplicar</button><button id="selCrop">Recortar</button><button id="selBack">Pôr atrás</button><button id="selCol">Aplicar cor</button></div>
   <div id="zbox" hidden><b></b></div>
   <p id="toast" role="status"></p>
 </main>
@@ -52,19 +54,25 @@
   <div id="zpad"><canvas id="zink"></canvas><canvas id="zlive"></canvas><i></i></div>
 </section>
 </div>
+<div id="opts" hidden role="group" aria-label="Opções da ferramenta"></div>
 <div id="pop" hidden>
   <p id="where"></p><p id="state"></p>
   <button id="dup">Duplicar esta página em branco</button>
   <button id="delp">Excluir esta cópia</button>
-  <button id="clear">Limpar a escrita da página</button>
+  <button id="clear">Limpar a página</button>
   <label><input type="checkbox" id="finger"> Escrever com o dedo ou caneta comum</label>
   <button id="save">Salvar backup</button>
   <button id="load">Restaurar backup</button>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
 </div>
 <section id="over" hidden aria-label="Todas as páginas"><div id="overTop"><h1>Páginas</h1><button id="overX">Fechar</button></div><div id="thumbs"></div></section>
+<input type="file" id="photo" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+<section id="stk" hidden aria-label="Stickers"><div class="top"><button id="stkX">Fechar</button><h1>Stickers</h1><span><button id="stkEdit" hidden>Remover</button><button id="stkAdd" class="go">Adicionar</button></span></div><div id="stkGrid"></div></section>
+<section id="crop" hidden aria-label="Recortar imagem"><div class="top"><button id="cropX">Cancelar</button><h1 id="cropT"></h1><span><button id="cropAll">Inteira</button><button id="cropOk" class="go">Pronto</button></span></div><div id="cropBox"><canvas id="cropC"></canvas></div><p id="cropH"></p><div id="cropModes"></div></section>
 <dialog id="dlg"><p></p><div><button value="n">Cancelar</button><button value="y" class="go">Confirmar</button></div></dialog>
 <script src="store.js"></script>
+<script src="stickers-arte.js"></script>
+<script src="stickers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
