@@ -2,8 +2,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 const H = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json' };
 const say = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: H });
-const MAX = 6, TAXA = 0.0349, FIXO = 0.49;   // cartão em 2 a 6 vezes no Asaas: quem parcela paga a taxa
-const total = (v: number, n: number) => n < 2 ? v : Math.ceil((v + FIXO) / (1 - TAXA) * 100) / 100;
+const MAX = 6, FIXO = 0.49, taxa = () => Date.now() < Date.parse('2027-03-31T03:00:00Z') ? 0.0249 : 0.0349;   // cartão em 2 a 6 vezes no Asaas (com desconto até 31/03/2027): quem parcela paga a taxa
+const total = (v: number, n: number) => n < 2 ? v : Math.ceil((v + FIXO) / (1 - taxa()) * 100) / 100;
 function cpfOk(c: string) {
   if (!/^\d{11}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
   for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); if ((s * 10) % 11 % 10 !== +c[n]) return false; }
