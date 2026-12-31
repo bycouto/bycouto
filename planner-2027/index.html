@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Planner 2027</title>
-<meta name="claude:search" content="Planner 2027 para escrever à mão no iPad com Apple Pencil, no estilo de um caderno digital. Tem menu e abas de meses clicáveis, caneta, marca-texto, borracha, laço, texto, zoom e páginas duplicáveis.">
+<meta name="claude:search" content="Planner 2027 para escrever à mão no iPad e no celular. Tem menu e abas de meses clicáveis, caneta, marca-texto, borracha, laço, texto, zoom e páginas duplicáveis.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Planner 2027">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#efede8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="app.css">
@@ -46,6 +47,7 @@
   <div id="page"><img id="bg" alt="" draggable="false"></div>
   <canvas id="ink"></canvas><canvas id="live"></canvas>
   <div id="sel" hidden><button id="selDel">Apagar</button><button id="selDup">Duplicar</button><button id="selCrop">Recortar</button><button id="selBack">Pôr atrás</button><button id="selCol">Aplicar cor</button></div>
+  <button id="flip" hidden></button>
   <div id="zbox" hidden><b></b></div>
   <p id="toast" role="status"></p>
 </main>

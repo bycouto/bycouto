@@ -8,7 +8,7 @@ const ICONS = {
   menu: 'M4 11 12 4l8 7M6 10v10h12V10',
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   undo: 'M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',
-  more: 'M5 12h.01M12 12h.01M19 12h.01', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
+  tune: 'M5 19l1-4L15.500 5.500l3 3L9 18zM13.500 7.500l3 3M14 19h6', more: 'M5 12h.01M12 12h.01M19 12h.01', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
   zoom: 'M4 9V5h10v4M4 9h10M3 13h18v7H3zM7 17.500c1.500-2.500 2.500-2.500 2.500-.5s1.500 1 2.500-.5 2 .5 4 .5', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', enter: 'M19 6v6a2 2 0 0 1-2 2H6M10 10l-4 4 4 4', minus: 'M6 12h12', plus: 'M6 12h12M12 6v12', close: 'M6 6l12 12M18 6 6 18', fit: 'M4 5h16v14H4zM12 5v14', pen: 'M4 20l1-5L16 4l4 4L9 19zM13 7l4 4', mark: 'M8 14l8-10 5 4-8 10zM8 14l5 4-2 2H5zM3 22h18',
   hand: 'M8 12V6a1.5 1.5 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4.500-1.500-6-4l-2-3.500a1.500 1.500 0 0 1 2.500-1.500z', erase: 'M8 20 3 15 14 4l7 7-9 9zM9 9l7 7M8 20h13', text: 'M5 7V4h14v3M12 4v16M9 20h6',
   img: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.500 9.500h.01', stick: 'M12 3.500a8.500 8.500 0 1 0 8.500 8.500c-5 1-9.500-3.500-8.500-8.500zM12 3.500c4 .5 8 4.500 8.500 8.500M8 13h.01M13 16.500c-1 1-3 1-4.500 0',
@@ -22,10 +22,11 @@ let P, W, H, order = [], cur = 0, items = [], undo = [], redo = [];
 let view = { s: 1, x: 0, y: 0 }, fit = 1, rest = 1, // rest = escala de repouso: página inteira, ou meia página com o iPad em pé
   vw = 0, vh = 0, dpr = 1;
 let act = null, sel = null, editing = null, penSeen = false;
-const COLORS = ['#2b2926', '#2f5fb3', '#c0392b', '#3d7a4f', '#d9799b', '#f2b632'];
+const LINE = '#8a5f47';   // contornos de seleção
+const OLD = ['#2b2926', '#2f5fb3', '#c0392b', '#3d7a4f', '#d9799b', '#f2b632'], COLORS = ['#2b2926', '#43607f', '#a9503d', '#66794a', '#cf8e98', '#dba53f'];
 const SIZES = { pen: [1.1, 1.9, 3.2], mark: [9, 15, 24], erase: [5, 12, 24], text: [13, 18, 26], lasso: [], hand: [] };
 // touch: o dedo escreve? null = decide pelo aparelho (celular sim, iPad não)
-const S = { tool: 'pen', touch: null, realPen: false, flatPen: false, seenPhone: false, hand: {}, half: true, last: null,
+const S = { cols: COLORS.slice(), tool: 'pen', touch: null, realPen: false, flatPen: false, seenPhone: false, hand: {}, half: true, last: null,
   pen: { c: COLORS[0], w: 1, n: 'f' }, mark: { c: COLORS[5], w: 1 }, erase: { w: 1 }, text: { c: COLORS[0], w: 1, f: 'Architects Daughter' }, lasso: { c: COLORS[0] } };
 const isPhone = () => Math.min(innerWidth, innerHeight) < 560;
 /* Caneta comum (sem Bluetooth) chega como toque de dedo: enquanto nenhuma caneta "de verdade" aparecer, o toque escreve. */
@@ -47,10 +48,9 @@ function drawBar() {
   // cores e espessuras ficam sempre no lugar; quando a ferramenta não usa, só apagam
   const o = S[S.tool], oc = o.c ? o : S.pen, os = SIZES[S.tool].length ? S.tool : 'pen', ow = S[os], cs = $('colors'), ss = $('sizes'); cs.textContent = ss.textContent = '';
   {
-    for (const c of COLORS) { const b = document.createElement('button'); b.innerHTML = '<i></i>'; b.firstChild.style.background = c;
-      b.setAttribute('aria-label', 'Cor ' + c); b.disabled = !o.c; b.setAttribute('aria-pressed', c === oc.c); b.onclick = () => { o.c = c; drawBar(); saveS(); }; cs.append(b); }
-    const l = document.createElement('label'), i = document.createElement('input'); i.type = 'color'; i.value = oc.c; i.disabled = !o.c; i.setAttribute('aria-label', 'Outra cor');
-    i.oninput = () => { o.c = i.value; }; i.onchange = () => { drawBar(); saveS(); }; l.append(i); cs.append(l);
+    S.cols.forEach((c, n) => { const b = document.createElement('button'); b.innerHTML = '<i></i>'; b.firstChild.style.background = c;
+      b.setAttribute('aria-label', 'Cor ' + c); b.disabled = !o.c; b.setAttribute('aria-pressed', n === colAt(oc)); b.onclick = () => { if (n === colAt(oc) && o.c) return openCols(); o.c = c; o.ci = n; drawBar(); saveS(); }; cs.append(b); });
+    const b = document.createElement('button'); b.id = 'colEd'; b.innerHTML = icon(ICONS.tune); b.disabled = !o.c; b.setAttribute('aria-label', 'Editar as cores'); b.onclick = openCols; cs.append(b);
   }
   SIZES[os].forEach((w, n) => { const b = document.createElement('button'), d = [6, 11, 17][n]; b.innerHTML = `<i style="width:${d}px;height:${d}px"></i>`;
     b.setAttribute('aria-label', ['Fino', 'Médio', 'Grosso'][n]); b.setAttribute('aria-pressed', n === ow.w); b.disabled = !SIZES[S.tool].length; b.onclick = () => { o.w = n; drawBar(); saveS(); }; ss.append(b); });
@@ -59,6 +59,22 @@ function drawBar() {
   const mt = order[cur].t, ms = $('months'), on = ms.children[mt >= 4 && mt < 52 ? (mt - 4 >> 2) + 2 : 0]; if (on) ms.scrollLeft = on.offsetLeft - ms.offsetLeft - ms.clientWidth / 2 + on.offsetWidth / 2;
   [...$('months').children].forEach((b, i) => b.setAttribute('aria-pressed', i > 1 ? mt >= 4 && mt < 52 && (mt - 4 >> 2) === i - 2 : mt === [2, 72][i]));
   $('prev').disabled = cur === 0; $('next').disabled = cur === order.length - 1 && !halves();
+}
+/* cores favoritas: cada bolinha pode virar o tom que a pessoa quiser */
+const colAt = o => S.cols[o.ci] === o.c ? o.ci : S.cols.indexOf(o.c);
+const hsl = (h, s, l) => { s /= 100; l /= 100; const f = n => { const k = (n + h / 30) % 12, v = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(v * 255).toString(16).padStart(2, 0); }; return '#' + f(0) + f(8) + f(4); };
+const TONES = [84, 70, 56, 42, 27].flatMap(l => [[345, 52], [12, 50], [38, 58], [78, 32], [155, 28], [208, 38], [268, 28], [32, 7]].map(([h, s]) => hsl(h, s, l)));
+function setCol(n, v) { const was = S.cols[n], me = S[S.tool]; for (const k of ['pen', 'mark', 'text', 'lasso']) { const o = S[k]; if (colAt(o) === n && o.c === was) { o.c = v; o.ci = n; } } S.cols[n] = v; me.c = v; me.ci = n; saveS(); drawBar(); }
+function openCols() {
+  closePops(); const o = S[S.tool]; if (!o.c) return; let n = Math.max(0, colAt(o)); const box = $('opts'); box.className = 'cols'; box.hidden = false;
+  const el = (t, p, txt) => { const e = document.createElement(t); if (txt) e.textContent = txt; p.append(e); return e; };
+  const paint = () => { box.textContent = ''; el('h2', box, 'Suas cores'); el('p', box, 'Escolha a bolinha e depois o tom');
+    const top = el('div', box); top.className = 'row'; S.cols.forEach((c, i) => { const b = el('button', top); el('i', b).style.background = c; b.setAttribute('aria-label', 'Bolinha ' + (i + 1)); b.setAttribute('aria-pressed', i === n); b.onclick = () => { n = i; o.c = c; o.ci = i; saveS(); drawBar(); paint(); }; });
+    const g = el('div', box); g.className = 'tones'; for (const c of TONES) { const b = el('button', g); b.style.background = c; b.setAttribute('aria-label', 'Tom ' + c); b.setAttribute('aria-pressed', c === S.cols[n]); b.onclick = () => { setCol(n, c); paint(); }; }
+    const end = el('div', box); end.className = 'row end'; const l = el('label', end, 'Qualquer tom'), i = el('input', l); i.type = 'color'; i.value = S.cols[n]; i.oninput = () => { setCol(n, i.value); top.children[n].firstChild.style.background = i.value; }; i.onchange = () => paint();
+    el('button', end, 'Originais').onclick = () => { COLORS.forEach((c, i) => { if (S.cols[i] !== c) { const t = S[S.tool], keep = [t.c, t.ci], mine = colAt(t) === i; setCol(i, c); if (!mine) [t.c, t.ci] = keep; } }); saveS(); drawBar(); paint(); };
+    el('button', end, 'Pronto').onclick = closePops; end.lastChild.className = 'go'; };
+  paint();
 }
 const closePops = () => { $('pop').hidden = $('opts').hidden = true; $('styBox').classList.remove('open'); };
 /* tipos de caneta e fontes: flutua sobre a página, sem mexer na barra */
@@ -71,7 +87,7 @@ function openOpts() {
     b.onclick = () => { if (pen) S.pen.n = v; else { S.text.f = v; if (editing) { editing.src ||= editing.it; editing.f0 ??= editing.it.f || ''; editing.it = { ...editing.it, f: v }; editing.a.style.fontFamily = v ? `"${v}"` : ''; editing.fit(); } } saveS(); if (pen) closePops(); else openOpts(); }; box.append(b); }
 }
 $('opts').addEventListener('pointerdown', e => { if (editing) e.preventDefault(); }); $('opts').addEventListener('mousedown', e => { if (editing) e.preventDefault(); });
-$('sty').onclick = () => { $('pop').hidden = true; $('styBox').classList.toggle('open'); };
+$('sty').onclick = () => { $('pop').hidden = $('opts').hidden = true; $('styBox').classList.toggle('open'); };
 $('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const again = b.dataset.tool === S.tool, was = !$('opts').hidden; closePops(); if (b.dataset.tool === 'img') return pickImage(false); if (b.dataset.tool === 'stick') return openStickers(); if (b.dataset.tool === 'zoom') return zToggle(); if (!['pen', 'mark', 'erase'].includes(b.dataset.tool)) zToggle(false); commitText(); clearSel(); S.tool = b.dataset.tool; drawBar(); saveS(); if (!(was && again) && (S.tool === 'text' || S.tool === 'pen' && again)) openOpts(); };
 
 /* ---------- desenho ---------- */
@@ -111,8 +127,8 @@ function inkPath(p, w, nib) {
   body.lineTo(...o[o.length - 1]); body.closePath(); return { body, dots };
 }
 function markPath(p) { const c = new Path2D(); spline(p).forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (p.length === 3) c.lineTo(p[0] + .01, p[1]); return c; }
-const FONTS = [['Architects Daughter', 'Architects Daughter'], ['Kalam', 'Kalam'], ['Indie Flower', 'Indie Flower'], ['Shadows Into Light', 'Shadows'], ['Patrick Hand', 'Patrick Hand'], ['Coming Soon', 'Coming Soon'], ['Caveat', 'Caveat'], ['Yellowtail', 'Yellowtail'], ['Caprasimo', 'Caprasimo'], ['DM Serif Display', 'DM Serif'], ['', 'Padrão']];
-const PENS = [['f', 'Tinta permanente'], ['b', 'Esferográfica'], ['p', 'Pincel'], ['c', 'Caligrafia']];
+const FONTS = [['Architects Daughter', 'Architects Daughter'], ['Kalam', 'Kalam'], ['Indie Flower', 'Indie Flower'], ['Shadows Into Light', 'Shadows'], ['Patrick Hand', 'Patrick Hand'], ['Coming Soon', 'Coming Soon'], ['Caveat', 'Caveat'], ['Yellowtail', 'Yellowtail'], ['Caprasimo', 'Caprasimo'], ['DM Serif Display', 'DM Serif'], ['Poiret One', 'Poiret One'], ['Montserrat', 'Montserrat'], ['', 'Padrão']];
+const PENS = [['f', 'Tinta'], ['b', 'Fina e firme'], ['p', 'Pincel'], ['c', 'Bico chato']];
 const fontOf = it => `${it.w}px ${it.f ? `"${it.f}",` : ''}-apple-system,system-ui,sans-serif`;
 function draw(c, it) {
   if (it.k === 'img') return drawPic(c, it);
@@ -124,6 +140,7 @@ function draw(c, it) {
 }
 let drawn = null, cost = 0;                 // última vista desenhada e quanto tempo levou
 function render(moving) {
+  if (moving !== true) flipBtn();
   if (moving === true && cost > 9 && drawn) {   // iPad antigo ou página cheia: move a imagem pronta e redesenha ao soltar
     const k = view.s / drawn.s; pageEl.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
     ink.style.transform = `translate(${view.x - drawn.x * k}px,${view.y - drawn.y * k}px) scale(${k})`; wipe(lctx); zBox(); return drawSel();
@@ -158,7 +175,7 @@ function resize() {
   document.body.classList.toggle('up', up); document.body.classList.toggle('half', halves()); $('fit').setAttribute('aria-pressed', halves());
   if (was) settle(mid > .5 ? 1 : 0); else clampView(); zSize(); zShow(true); render();
 }
-$('fit').onclick = () => { commitText(); S.half = !S.half; saveS(); view.s = rest; resize(); toast(S.half ? 'Meia página: deslize para ver a outra metade' : 'Página inteira', 2200); };
+$('fit').onclick = () => { commitText(); S.half = !S.half; saveS(); view.s = rest; resize(); toast(S.half ? 'Meia página: a setinha na borda mostra a outra metade' : 'Página inteira', 2200); };
 
 /* ---------- histórico e páginas ---------- */
 function commit(next) { const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; persist();
@@ -198,6 +215,9 @@ function step(d, from = view.x) {              // meia página por vez quando em
 }
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 $('menu').onclick = () => goT(P.menu);
+/* em pé: a setinha na borda mostra a outra metade; dois dedos trocam de página */
+$('flip').onclick = () => { commitText(); slide(view.x < (vw - W * view.s) / 2 ? 0 : 1); };
+function flipBtn() { const f = $('flip'), on = halves() && atRest() && cur > 0; f.hidden = !on; if (!on) return; const r = view.x < (vw - W * view.s) / 2; if (f.dataset.r !== String(r)) { f.dataset.r = r; f.innerHTML = icon(ICONS[r ? 'left' : 'right']); f.setAttribute('aria-label', r ? 'Ver a metade esquerda' : 'Ver a metade direita'); } }
 
 /* ---------- geometria ---------- */
 const pt = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.s, (e.clientY - r.top - view.y) / view.s]; };
@@ -309,8 +329,8 @@ function cropPaint() {
   const { d, k, ox, oy, w, h, r, mode, pts } = C; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cc.width, cc.height); cx.setTransform(k * d, 0, 0, k * d, ox * d, oy * d); cx.drawImage(C.g, 0, 0, w, h);
   const path = () => { if (mode === 'free') pts.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); else shape(cx, mode === 'square' ? 'rect' : mode, ...r); };
   const open = mode === 'free' && (C.drag || pts.length < 8); if (!open) { cx.beginPath(); cx.rect(-ox / k, -oy / k, w + 2 * ox / k, h + 2 * oy / k); path(); if (mode === 'free') cx.closePath(); cx.fillStyle = '#e4e1dccc'; cx.fill('evenodd'); }
-  cx.beginPath(); path(); if (!open && mode === 'free') cx.closePath(); cx.lineJoin = 'round'; cx.lineWidth = 4 / k; cx.strokeStyle = '#fff'; cx.stroke(); cx.lineWidth = 2 / k; cx.strokeStyle = '#3478f6'; cx.stroke();
-  if (mode !== 'free') { if (locked()) { cx.setLineDash([5 / k, 4 / k]); cx.lineWidth = 1 / k; cx.strokeRect(...r); cx.setLineDash([]); } for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { cx.beginPath(); cx.arc(r[0] + u * r[2], r[1] + v * r[3], 9 / k, 0, 7); cx.fillStyle = '#3478f6'; cx.fill(); cx.lineWidth = 2.5 / k; cx.strokeStyle = '#fff'; cx.stroke(); } }
+  cx.beginPath(); path(); if (!open && mode === 'free') cx.closePath(); cx.lineJoin = 'round'; cx.lineWidth = 4 / k; cx.strokeStyle = '#fff'; cx.stroke(); cx.lineWidth = 2 / k; cx.strokeStyle = LINE; cx.stroke();
+  if (mode !== 'free') { if (locked()) { cx.setLineDash([5 / k, 4 / k]); cx.lineWidth = 1 / k; cx.strokeRect(...r); cx.setLineDash([]); } for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { cx.beginPath(); cx.arc(r[0] + u * r[2], r[1] + v * r[3], 9 / k, 0, 7); cx.fillStyle = LINE; cx.fill(); cx.lineWidth = 2.5 / k; cx.strokeStyle = '#fff'; cx.stroke(); } }
 }
 const cpt = e => { const b = cropR(); return [(e.clientX - b.left - C.ox) / C.k, (e.clientY - b.top - C.oy) / C.k]; };
 const lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -338,10 +358,10 @@ function clearSel() { if (!sel) return; sel = null; $('sel').hidden = true; wipe
 function drawSel() {
   if (!sel) return; const b = [1e9, 1e9, -1e9, -1e9]; for (const it of sel) { const q = box(it); b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); }
   sel.box = [b[0] - 8, b[1] - 8, b[2] + 8, b[3] + 8]; const [x, y, X, Y] = sel.box;
-  const one = onePic(); lctx.strokeStyle = '#3478f6'; lctx.lineWidth = 1.5 / view.s;
+  const one = onePic(); lctx.strokeStyle = LINE; lctx.lineWidth = 1.5 / view.s;
   if (one) { const q = corners(one), k = knob(one), m = turned(one, 0, one.h / 2), u = 1 / view.s; lctx.beginPath(); q.forEach((v, i) => i ? lctx.lineTo(...v) : lctx.moveTo(...v)); lctx.closePath(); lctx.moveTo(...m); lctx.lineTo(...k); lctx.stroke();
-    for (const v of [...q, k]) { lctx.beginPath(); lctx.arc(v[0], v[1], (v === k ? 11 : 8) * u, 0, 7); lctx.fillStyle = v === k ? '#fff' : '#3478f6'; lctx.fill(); lctx.lineWidth = 2 * u; lctx.strokeStyle = v === k ? '#3478f6' : '#fff'; lctx.stroke(); }
-    lctx.strokeStyle = '#3478f6'; lctx.lineWidth = 1.8 * u; lctx.beginPath(); lctx.arc(k[0], k[1], 5 * u, .5, 5.2); lctx.stroke(); }
+    for (const v of [...q, k]) { lctx.beginPath(); lctx.arc(v[0], v[1], (v === k ? 11 : 8) * u, 0, 7); lctx.fillStyle = v === k ? '#fff' : LINE; lctx.fill(); lctx.lineWidth = 2 * u; lctx.strokeStyle = v === k ? LINE : '#fff'; lctx.stroke(); }
+    lctx.strokeStyle = LINE; lctx.lineWidth = 1.8 * u; lctx.beginPath(); lctx.arc(k[0], k[1], 5 * u, .5, 5.2); lctx.stroke(); }
   else { lctx.setLineDash([6 / view.s, 4 / view.s]); lctx.strokeRect(x, y, X - x, Y - y); lctx.setLineDash([]); }
   $('selCrop').hidden = !one || one.a.startsWith('s:'); $('selCol').hidden = sel.every(i => i.k === 'img'); $('selBack').hidden = !one || items.length < 2; if (one) $('selBack').textContent = items[0] === one ? 'Pôr na frente' : 'Pôr atrás';
   const m = $('sel'); m.hidden = false; const top = y * view.s + view.y - 52;
@@ -480,7 +500,7 @@ stage.addEventListener('pointerdown', e => {
   try { stage.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === 'touch') {
     ptr.set(e.pointerId, [e.clientX, e.clientY]); const palm = e.width > 70 || e.timeStamp - lastPen < 500 || !!act?.palm;
-    if (ptr.size === 2) { cancelStroke(); commitText(); const [a, b] = [...ptr.values()]; act = { t: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view }, turn: atRest() && !palm, dx: 0 }; return; }
+    if (ptr.size === 2) { cancelStroke(); commitText(); const [a, b] = [...ptr.values()]; act = { t: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view }, turn: Math.abs(view.s / rest - 1) < .12 && !palm, dx: 0 }; return; }
     if (ptr.size > 2) return;
   } else ptr.clear();
   anim++; const hadText = !!editing; commitText();
@@ -583,7 +603,7 @@ function move(e) {
     else if (act.t === 'erase') { if (act.moved || !act.link) { const n = Math.max(1, Math.ceil(Math.hypot(x - act.x, y - act.y) / act.r)); for (let i = 1; i <= n; i++) eraseAt(act.x + (x - act.x) * i / n, act.y + (y - act.y) * i / n); act.x = x; act.y = y; } }
     else if (act.t === 'lasso') act.poly.push([x, y]); }
   if (act.t === 'draw') paintLive();
-  if (act.t === 'lasso') { wipe(lctx); lctx.strokeStyle = '#3478f6'; lctx.lineWidth = 1.5 / view.s; lctx.setLineDash([6 / view.s, 4 / view.s]); lctx.beginPath(); act.poly.forEach((p, i) => lctx[i ? 'lineTo' : 'moveTo'](...p)); lctx.stroke(); lctx.setLineDash([]); }
+  if (act.t === 'lasso') { wipe(lctx); lctx.strokeStyle = LINE; lctx.lineWidth = 1.5 / view.s; lctx.setLineDash([6 / view.s, 4 / view.s]); lctx.beginPath(); act.poly.forEach((p, i) => lctx[i ? 'lineTo' : 'moveTo'](...p)); lctx.stroke(); lctx.setLineDash([]); }
   if (act.t === 'xf') { const [x, y] = pt(e), o = act.one; let n;
     if (act.h === 'turn') { let r = Math.atan2(y - o.y, x - o.x) - Math.PI / 2; const q = Math.round(r / (Math.PI / 2)) * Math.PI / 2; if (Math.abs(r - q) < .07) r = q; n = { ...o, r: +r.toFixed(4) }; }
     else { const u = [-1, 1, 1, -1][act.h], v = [-1, -1, 1, 1][act.h], f = turned(o, -u * o.w / 2, -v * o.h / 2), g = turned(o, u * o.w / 2, v * o.h / 2), dx = g[0] - f[0], dy = g[1] - f[1], l = dx * dx + dy * dy;
@@ -594,7 +614,7 @@ function move(e) {
 function up(e) {
   const r = palms.get(e.pointerId); if (r && !(e.type === 'pointerup' && promote(r, e, true))) { palms.delete(e.pointerId); ptr.delete(e.pointerId); return; }
   ptr.delete(e.pointerId); const a = act; if (!a) return;
-  if (a.t === 'pinch' && a.turn) { act = null; ptr.clear(); if (a.swipe && Math.abs(a.dx) > 45 && e.type !== 'pointercancel') { const x = view.x; if (step(a.dx < 0 ? 1 : -1, a.v.x) !== false) return; view.x = x; } if (a.swipe) glide(a.v.x); return; }
+  if (a.t === 'pinch' && a.turn) { act = null; ptr.clear(); if (a.swipe && Math.abs(a.dx) > 45 && e.type !== 'pointercancel') { const d = a.dx < 0 ? 1 : -1; if (order[cur + d]) return go(cur + d, halves() && cur > 0 ? Math.round(side(a.v.x)) : 0); } if (a.swipe) glide(a.v.x); else if (!atRest()) later(); return; }
   if (a.t === 'pinch') { if (!ptr.size) { act = null; if (halves() && Math.abs(view.s / rest - 1) < .1) { const k = view.x < (vw - W * view.s) / 2 ? 1 : 0; view.s = rest; clampView(); slide(k); } else later(); } return; }
   if (e.pointerId !== a.id) return; settlePending(a); act = null; if (barLate) { barLate = false; drawBar(); }
   if (a.t === 'pan' && a.moved) later();
@@ -668,7 +688,7 @@ $('overX').onclick = () => { $('over').hidden = true; };
 (async () => {
   P = await (await fetch('planner.json')).json(); W = P.w; H = P.h; pageEl.style.width = W + 'px'; pageEl.style.height = H + 'px';
   order = P.pages.map((_, t) => ({ id: 'p' + t, t }));
-  const o = await Store.load('order'), st = await Store.get('settings'); if (o) order = o.slice(); if (st) { if (st.finger) st.touch = true; delete st.finger; Object.assign(S, st); S.pen.n ||= 'f'; S.text.f ??= 'Architects Daughter'; }
+  const o = await Store.load('order'), st = await Store.get('settings'); if (o) order = o.slice(); if (st) { if (st.finger) st.touch = true; delete st.finger; Object.assign(S, st); if (!st.cols) for (const k of ['pen', 'mark', 'text', 'lasso']) { const i = OLD.indexOf(S[k].c); if (i >= 0) { S[k].c = COLORS[i]; S[k].ci = i; } } S.pen.n ||= 'f'; S.text.f ??= 'Architects Daughter'; }
   for (const [f] of FONTS) if (f) document.fonts?.load(`20px "${f}"`, 'ã').then(later, () => {});
   if (isPhone() && !S.seenPhone) { S.seenPhone = true; S.tool = 'hand'; }   // no celular começa navegando, para não riscar sem querer
   for (const [t, n] of [[2, 'Calendário'], [72, 'Metas'], ...'JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ'.split(' ').map((m, i) => [4 + 4 * i, m])]) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => goT(t); $('months').append(b); }

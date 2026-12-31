@@ -38,3 +38,11 @@ This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
                                  Apache License
                            Version 2.0, January 2004
+== poiret-one
+Copyright 2011 The Poiret One Project Authors (https://github.com/alexeiva/poiretone)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+== montserrat
+Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
