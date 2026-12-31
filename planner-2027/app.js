@@ -74,9 +74,9 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 17;
+const VERSAO = 18;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
-const OPENING = BACK ? 0 : 1400;
+const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
   const o = $('open'), im = new Image(), end = () => { o.classList.add('off'); setTimeout(() => o.remove(), 500); }; let t = setTimeout(end, OPENING + 1800); o.onclick = end;
   im.onload = () => { dyeTo(o.firstElementChild, im); o.classList.add('on'); clearTimeout(t); t = setTimeout(end, OPENING); }; im.onerror = end; if (OPENING) im.src = 'pages/01.webp'; else o.remove(); }
