@@ -196,3 +196,5 @@ dialog{background:var(--card);color:var(--ink)}
 @media (max-height:700px){#guia h1{font-size:27px}#guia .in{gap:8px}#guia ol{gap:8px}#guia li{font-size:15px;gap:12px}#guia li i,#guia li img{width:44px;height:44px}#guia p{font-size:15px}#guia p#gdNote{font-size:13px}#guia button{min-height:44px}#gdArrow{width:44px;height:66px}#guia[data-seta^=baixo]{padding-bottom:78px;padding-top:12px}#guia[data-seta^=cima]{padding-top:80px}}
 
 #ctPay label{display:grid;gap:4px;font-size:15px}#ctPay .row{display:flex;gap:8px}#ctPay .row input{flex:1;min-width:0}#ctPay input,#ctPay select{font:inherit;font-size:17px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}#ctPay p{margin:4px 0}#pyLink{display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none}#conta{max-height:calc(100vh - 24px);overflow:auto}
+input,textarea,select{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#conta a.go{color:var(--bar)}#conta{margin-top:max(12px,env(safe-area-inset-top))}

@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 21;
+const VERSAO = 22;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -653,7 +653,7 @@ function rescue(e) {
   const a = act; a.seen = performance.now(); a.len += Math.hypot(q.clientX - a.lx, q.clientY - a.ly); a.lx = q.clientX; a.ly = q.clientY; if (a.len > 6) a.moved = true; if (a.t === 'draw') { feedAt(a, q); paintLive(); } else eraseAt(...a.pt(q)); }
 function fineTouch(e) { blockTouch(e); if (e.target.closest('button,textarea')) return; if (!act || act.byTouch) return rescue(e); const a = act, q = a?.wait; if (!q) return; for (const t of e.changedTouches) if (Math.hypot(t.clientX - q.clientX, t.clientY - q.clientY) < 2) { a.wait = null; feedAt(a, { clientX: t.clientX, clientY: t.clientY, pressure: q.pressure, timeStamp: q.timeStamp }); paintLive(); return; } }
 for (const el of [stage, $('zpad')]) { el.addEventListener('touchstart', blockTouch, { passive: false }); el.addEventListener('touchmove', fineTouch, { passive: false }); }
-for (const n of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) document.addEventListener(n, e => { if (!e.target.closest?.('textarea')) e.preventDefault(); }, { passive: false });
+for (const n of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) document.addEventListener(n, e => { if (!e.target.closest?.('textarea,input,select')) e.preventDefault(); }, { passive: false });
 stage.addEventListener('pointerdown', e => {
   if (e.target.closest('button,textarea') || e.button > 0 && e.pointerType === 'mouse') return;
   closePops();
@@ -843,7 +843,7 @@ stage.addEventListener('wheel', e => { e.preventDefault(); if (editing) commitTe
   else { view.x -= e.deltaX; view.y -= e.deltaY; } clampView(); later(); }, { passive: false });
 stage.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && P) { const [x, y] = pt(e); stage.style.cursor = linkAt(x, y) ? 'pointer' : 'crosshair'; } });
 stage.addEventListener('mousemove', e => { if (!act && P) { const [x, y] = pt(e); stage.style.cursor = linkAt(x, y) ? 'pointer' : 'crosshair'; } });
-addEventListener('keydown', e => { if (editing || !$('over').hidden || $('dlg').open || e.target.matches('input')) return;
+addEventListener('keydown', e => { if (editing || !$('over').hidden || $('dlg').open || $('conta').open || e.target.matches('input,select')) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); }
   else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); });
 
