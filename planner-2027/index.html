@@ -15,7 +15,7 @@
 </head>
 <body>
 <header id="bar">
-  <div class="grp">
+  <div class="grp" id="navs">
     <button id="back" aria-label="Voltar à página anterior"></button>
     <button id="prev" aria-label="Página anterior"></button>
     <button id="next" aria-label="Próxima página"></button>
@@ -23,6 +23,7 @@
     <button id="grid" aria-label="Ver todas as páginas"></button>
   </div>
   <div class="grp" id="tools" role="group" aria-label="Ferramentas">
+    <button data-tool="hand" aria-label="Mão: navegar sem escrever"></button>
     <button data-tool="pen" aria-label="Caneta"></button>
     <button data-tool="mark" aria-label="Marca-texto"></button>
     <button data-tool="erase" aria-label="Borracha"></button>
@@ -30,7 +31,7 @@
     <button data-tool="text" aria-label="Texto digitado"></button>
   </div>
   <div class="grp" id="style"><div id="colors"></div><div id="sizes"></div></div>
-  <div class="grp">
+  <div class="grp" id="acts">
     <button id="fit" aria-label="Alternar entre meia página e página inteira"></button>
     <button id="undo" aria-label="Desfazer"></button>
     <button id="redo" aria-label="Refazer"></button>

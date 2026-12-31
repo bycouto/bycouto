@@ -10,7 +10,7 @@ const ICONS = {
   undo: 'M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',
   more: 'M5 12h.01M12 12h.01M19 12h.01', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
   fit: 'M4 5h16v14H4zM12 5v14', pen: 'M4 20l1-5L16 4l4 4L9 19zM13 7l4 4', mark: 'M8 14l8-10 5 4-8 10zM8 14l5 4-2 2H5zM3 22h18',
-  erase: 'M8 20 3 15 14 4l7 7-9 9zM9 9l7 7M8 20h13', text: 'M5 7V4h14v3M12 4v16M9 20h6',
+  hand: 'M8 12V6a1.5 1.5 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4.500-1.500-6-4l-2-3.500a1.500 1.500 0 0 1 2.500-1.500z', erase: 'M8 20 3 15 14 4l7 7-9 9zM9 9l7 7M8 20h13', text: 'M5 7V4h14v3M12 4v16M9 20h6',
   lasso: 'M7 16c-3-1-4-3-4-5 0-4 4-7 9-7s9 3 9 7-4 7-9 7c-2 0-3 0-5-2zm0 0c2 1 2 4-1 6'
 };
 for (const k of ['back','menu','grid','undo','redo','more','prev','next','fit']) $(k).innerHTML = icon(ICONS[k]);
@@ -22,9 +22,12 @@ let view = { s: 1, x: 0, y: 0 }, fit = 1, rest = 1, // rest = escala de repouso:
   vw = 0, vh = 0, dpr = 1;
 let act = null, sel = null, editing = null, penSeen = false;
 const COLORS = ['#2b2926', '#2f5fb3', '#c0392b', '#3d7a4f', '#d9799b', '#f2b632'];
-const SIZES = { pen: [1.1, 1.9, 3.2], mark: [9, 15, 24], erase: [5, 12, 24], text: [13, 18, 26], lasso: [] };
-const S = { tool: 'pen', finger: false, half: true, last: null,
+const SIZES = { pen: [1.1, 1.9, 3.2], mark: [9, 15, 24], erase: [5, 12, 24], text: [13, 18, 26], lasso: [], hand: [] };
+// touch: o dedo escreve? null = decide pelo aparelho (celular sim, iPad não)
+const S = { tool: 'pen', touch: null, seenPhone: false, hand: {}, half: true, last: null,
   pen: { c: COLORS[0], w: 1 }, mark: { c: COLORS[5], w: 1 }, erase: { w: 1 }, text: { c: COLORS[0], w: 0 }, lasso: { c: COLORS[0] } };
+const isPhone = () => Math.min(innerWidth, innerHeight) < 560;
+const touchWrites = () => S.touch ?? isPhone();
 const saveS = () => Store.put('settings', JSON.parse(JSON.stringify(S)));
 const tpl = () => P.pages[order[cur].t];
 
@@ -36,6 +39,7 @@ function ask(m) { return new Promise(ok => { const d = $('dlg'); d.querySelector
 /* ---------- barra ---------- */
 function drawBar() {
   for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.tool === S.tool);
+  document.body.classList.toggle('touch', touchWrites()); if (!touchWrites() && S.tool === 'hand') S.tool = 'pen';
   const o = S[S.tool], cs = $('colors'), ss = $('sizes'); cs.textContent = ss.textContent = '';
   if (o.c) {
     for (const c of COLORS) { const b = document.createElement('button'); b.innerHTML = '<i></i>'; b.firstChild.style.background = c;
@@ -45,8 +49,10 @@ function drawBar() {
   }
   SIZES[S.tool].forEach((w, n) => { const b = document.createElement('button'), d = [6, 11, 17][n]; b.innerHTML = `<i style="width:${d}px;height:${d}px"></i>`;
     b.setAttribute('aria-label', ['Fino', 'Médio', 'Grosso'][n]); b.setAttribute('aria-pressed', n === o.w); b.onclick = () => { o.w = n; drawBar(); saveS(); }; ss.append(b); });
+  document.body.classList.toggle('nostyle', !o.c && !SIZES[S.tool].length);
   $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('back').disabled = !hist.length;
-  const mt = order[cur].t; [...$('months').children].forEach((b, i) => b.setAttribute('aria-pressed', i > 1 ? mt >= 4 && mt < 52 && (mt - 4 >> 2) === i - 2 : mt === [2, 72][i]));
+  const mt = order[cur].t, ms = $('months'), on = ms.children[mt >= 4 && mt < 52 ? (mt - 4 >> 2) + 2 : 0]; if (on) ms.scrollLeft = on.offsetLeft - ms.offsetLeft - ms.clientWidth / 2 + on.offsetWidth / 2;
+  [...$('months').children].forEach((b, i) => b.setAttribute('aria-pressed', i > 1 ? mt >= 4 && mt < 52 && (mt - 4 >> 2) === i - 2 : mt === [2, 72][i]));
   $('prev').disabled = cur === 0; $('next').disabled = cur === order.length - 1 && !halves();
 }
 $('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; commitText(); clearSel(); S.tool = b.dataset.tool; drawBar(); saveS(); };
@@ -99,6 +105,7 @@ let anim = 0;
 function slide(k) { const x0 = view.x, x1 = (vw - W * view.s) * k, t0 = performance.now(), d = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 200, my = ++anim;
   const f = t => { if (my !== anim) return; const u = Math.min(1, Math.max(0, (t - t0) / d)); view.x = x0 + (x1 - x0) * (1 - (1 - u) ** 3); render(u < 1); if (u < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }
 function resize() {
+  document.body.classList.toggle('phone', isPhone()); document.body.classList.toggle('wide', innerWidth > innerHeight);
   const was = atRest(), mid = (vw / 2 - view.x) / view.s / W; vw = stage.clientWidth; vh = stage.clientHeight; if (!vw || !vh) return;
   anim++; dpr = Math.min(3, devicePixelRatio || 1);
   for (const c of [ink, live]) { c.width = vw * dpr; c.height = vh * dpr; }
@@ -208,7 +215,7 @@ stage.addEventListener('pointerdown', e => {
   } else ptr.clear();
   anim++; const hadText = !!editing; commitText();
   const [x, y] = pt(e), base = { id: e.pointerId, pen: e.pointerType === 'pen', sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: linkAt(x, y, (e.pointerType === 'touch' ? 18 : order[cur].t === P.menu ? 10 : 0) / view.s), palm: e.pointerType === 'touch' && (e.width > 70 || e.timeStamp - lastPen < 500) };
-  const writes = e.pointerType !== 'touch' || S.finger;
+  const writes = S.tool !== 'hand' && (e.pointerType !== 'touch' || touchWrites());
   if (!writes) { act = { ...base, t: 'pan', v: { ...view }, noText: hadText }; return; }
   const o = S[S.tool], w = SIZES[S.tool][o.w], pr = e.pointerType === 'pen' ? e.pressure || .3 : .5;
   if (S.tool === 'pen' || S.tool === 'mark') act = { ...base, t: 'draw', it: { k: S.tool, c: o.c, w, p: [x, y, pr] }, from: 0 };
@@ -240,7 +247,7 @@ stage.addEventListener('pointermove', e => {
 });
 function up(e) {
   ptr.delete(e.pointerId); const a = act; if (!a) return;
-  if (a.t === 'pinch') { if (!ptr.size) { act = null; later(); } return; }
+  if (a.t === 'pinch') { if (!ptr.size) { act = null; if (halves() && Math.abs(view.s / rest - 1) < .1) { const k = view.x < (vw - W * view.s) / 2 ? 1 : 0; view.s = rest; clampView(); slide(k); } else later(); } return; }
   if (e.pointerId !== a.id) return; act = null;
   if (a.t === 'pan' && a.moved) later();
   if (a.pen) lastPen = e.timeStamp; else if (a.t === 'pan' && a.palm) return;
@@ -271,9 +278,9 @@ addEventListener('keydown', e => { if (editing || !$('over').hidden || $('dlg').
   else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); });
 
 /* ---------- mais opções ---------- */
-$('more').onclick = () => { const p = $('pop'); commitText(); p.hidden = !p.hidden; $('where').textContent = `${label(cur)}, página ${cur + 1} de ${order.length}`; $('delp').hidden = order[cur].id === 'p' + order[cur].t; $('finger').checked = S.finger; $('state').textContent = STATE[Store.state()]; };
+$('more').onclick = () => { const p = $('pop'); commitText(); p.hidden = !p.hidden; $('where').textContent = `${label(cur)}, página ${cur + 1} de ${order.length}`; $('delp').hidden = order[cur].id === 'p' + order[cur].t; $('finger').checked = touchWrites(); $('state').textContent = STATE[Store.state()]; };
 const STATE = { saved: 'Tudo salvo na sua conta', saving: 'Salvando na sua conta…', local: 'Salvo só neste aparelho por enquanto', full: 'Espaço da conta cheio: faça um backup' };
-$('finger').onchange = e => { S.finger = e.target.checked; saveS(); };
+$('finger').onchange = e => { S.touch = e.target.checked; drawBar(); saveS(); };
 $('dup').onclick = async () => { $('pop').hidden = true; let i = cur; while (order[i + 1]?.t === order[cur].t) i++;
   order.splice(i + 1, 0, { id: 'c' + Date.now().toString(36), t: order[cur].t }); await saveOrder(); go(i + 1); };
 $('delp').onclick = async () => { $('pop').hidden = true; if (!await ask('Excluir esta cópia e tudo o que foi escrito nela?')) return;
@@ -302,7 +309,8 @@ $('overX').onclick = () => { $('over').hidden = true; };
 (async () => {
   P = await (await fetch('planner.json')).json(); W = P.w; H = P.h; pageEl.style.width = W + 'px'; pageEl.style.height = H + 'px';
   order = P.pages.map((_, t) => ({ id: 'p' + t, t }));
-  const o = await Store.load('order'), st = await Store.get('settings'); if (o) order = o.slice(); if (st) Object.assign(S, st);
+  const o = await Store.load('order'), st = await Store.get('settings'); if (o) order = o.slice(); if (st) { if (st.finger) st.touch = true; delete st.finger; Object.assign(S, st); }
+  if (isPhone() && !S.seenPhone) { S.seenPhone = true; S.tool = 'hand'; }   // no celular começa navegando, para não riscar sem querer
   for (const [t, n] of [[2, 'Calendário'], [72, 'Metas'], ...'JAN FEV MAR ABR MAI JUN JUL AGO SET OUT NOV DEZ'.split(' ').map((m, i) => [4 + 4 * i, m])]) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => goT(t); $('months').append(b); }
   new ResizeObserver(resize).observe(stage); resize();
   cur = Math.max(0, order.findIndex(o => o.id === S.last)); await go(cur, false);
