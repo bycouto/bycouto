@@ -56,7 +56,7 @@ dialog{border:0;border-radius:16px;padding:20px;max-width:340px;box-shadow:0 10p
 .phone.wide #months{display:none}
 .phone #months::-webkit-scrollbar{display:none}
 .phone #months button{flex:none;padding:0 11px;font-size:14px}
-.phone #stage{grid-area:3/1/auto/span 2;background:var(--bg)}
+.phone #work{grid-area:3/1/auto/span 2;background:var(--bg)}
 .phone #style{grid-area:4/1/auto/span 2;justify-content:space-between;padding:0 8px;border-bottom:1px solid #0001}
 .phone #colors{flex:7 1 0}.phone #sizes{flex:3 1 0}.phone #colors label{flex:1 1 0;width:auto}
 .phone #tools{grid-area:5/1/auto/span 2;justify-content:space-around;padding:2px 6px calc(2px + env(safe-area-inset-bottom))}
@@ -68,7 +68,16 @@ dialog{border:0;border-radius:16px;padding:20px;max-width:340px;box-shadow:0 10p
 .phone.wide #navs{grid-area:1/1;padding-left:env(safe-area-inset-left)}
 .phone.wide #acts{grid-area:2/1;padding-left:env(safe-area-inset-left)}
 .phone.wide #tools{grid-area:1/2/span 2/auto;border-left:1px solid #0001}
-.phone.wide #stage{grid-area:1/3/span 2/auto}
+.phone.wide #work{grid-area:1/3/span 2/auto}
 .phone.wide #style{grid-area:1/4/span 2/auto;border:0;padding-right:env(safe-area-inset-right)}
 .phone.wide #colors{flex:7 1 0;min-height:0}.phone.wide #sizes{flex:3 1 0;min-height:0}
 .phone.wide #pop{right:auto;left:calc(96px + env(safe-area-inset-left));top:8px;max-height:calc(100% - 16px);overflow:auto}
+
+/* janela de zoom */
+#work{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
+#zoom{flex:none;background:var(--bar);box-shadow:0 -1px 0 #0002;z-index:2;padding-bottom:env(safe-area-inset-bottom)}
+#ztop{display:flex;align-items:center;padding:0 6px}#ztop span{flex:1}
+#zpad{position:relative;height:clamp(130px,30vh,320px);overflow:hidden;touch-action:none;background:#e2e1dd}
+#zpad i{position:absolute;top:0;bottom:0;right:0;width:25%;background:#3478f614;border-left:1px dashed #3478f666;pointer-events:none}
+#zbox{position:absolute;left:0;top:0;border:2px solid #3478f6;border-radius:3px;background:#3478f60d;pointer-events:none}
+.phone #zoom{padding-bottom:0}.phone.wide #ztop button{min-height:34px}.phone.wide #zpad{height:36vh}
