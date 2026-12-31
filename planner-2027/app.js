@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 18;
+const VERSAO = 19;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -564,7 +564,7 @@ $('zm').onclick = () => zScale(1.25); $('zp').onclick = () => zScale(.8);
   g.addEventListener('pointermove', e => { if (e.pointerId !== d?.id) return; S.zoomH = zPad(d.h + d.y - e.clientY) / innerHeight; f ||= requestAnimationFrame(() => { f = 0; resize(); }); });
   const end = e => { if (e.pointerId !== d?.id) return; d = null; saveS(); resize(); zShow(); }; g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
 zpad.addEventListener('pointerdown', e => {
-  if (e.button > 0) return; closePops(); palms.delete(e.pointerId); if (second(e) || act) return; $('pop').hidden = true; if (e.pointerType === 'pen') sawPen(e);
+  if (e.button > 0) return; closePops(); palms.delete(e.pointerId); if (sameNib(e)) { try { zpad.setPointerCapture(e.pointerId); } catch {} return; } if (!act && e.pointerType === 'touch' && last) { zStop(); if (rejoin(e, true)) { try { zpad.setPointerCapture(e.pointerId); } catch {} return; } } if (second(e) || act) return; $('pop').hidden = true; if (e.pointerType === 'pen') sawPen(e);
   if (e.pointerType === 'touch') { if (!touchWrites()) { if (!penSeen && !hinted) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; } if (fat(e)) return park(e); if (penSeen && (e.width > 70 || e.timeStamp - lastPen < 800)) return; }
   zStop(); try { zpad.setPointerCapture(e.pointerId); } catch {}
   startInk(e, true);
@@ -578,11 +578,27 @@ const FAT = 80, fat = e => e.pointerType === 'touch' && !isPhone() && e.width > 
 const isTouchInk = a => a && !a.pen && !a.mouse && (a.t === 'draw' || a.t === 'erase');
 function park(e, a) { palms.set(e.pointerId, { id: e.pointerId, t0: e.timeStamp, len: 0, a0: a ? a.len : 0, size: e.width, z: !!e.target.closest('#zpad'), lx: e.clientX, ly: e.clientY, fresh: !!a && !fat(e), ev: [{ clientX: e.clientX, clientY: e.clientY, pressure: e.pressure, timeStamp: e.timeStamp }] }); }
 function judge(a, e) {
-  const age = e.timeStamp - a.t0, len = a.len || 0, A = a.size, B = e.width, known = A > 1 && B > 1;
+  if (a.joined) return 'ignore'; const age = e.timeStamp - a.t0, len = a.len || 0, A = a.size, B = e.width, known = A > 1 && B > 1;
   if (known && Math.max(A, B) > 1.6 * Math.min(A, B) && Math.max(A, B) > (age < 300 ? 70 : 50)) return B > A ? 'ignore' : 'swap';
   if (age < 200 ? len < 24 : age < 300 && len < 14) return 'pinch';
   if (len / age < .04) return known && len < 14 ? 'pinch' : 'swap';
   return 'ignore';
+}
+/* A ponta de caneta comum perde o contato por instantes, e o sistema entrega como toque novo. Colado na ponta (menos de 9 mm; dois dedos não chegam a isso) é a mesma caneta: segue o mesmo traço. */
+const NEAR = 45;
+function sameNib(e) {
+  const a = act; if (e.pointerType !== 'touch' || !isTouchInk(a) || a.z !== !!e.target.closest('#zpad') || Math.hypot(e.clientX - a.lx, e.clientY - a.ly) > NEAR) return false;
+  a.twin = e.pointerId; return true;
+}
+function adopt(a) { ptr.delete(a.id); a.id = a.twin; a.twin = null; if (!a.z) ptr.set(a.id, [a.lx, a.ly]); }   // o toque antigo acabou ou parou: quem segue é o novo
+function note(a, e) { const h = a.h || [], n = h.length, A = h[Math.max(0, n - 3)], L = h[n - 1], dt = n > 1 ? Math.max(8, L[2] - A[2]) : 1; return { a, p: a.it.p.slice(), t: Math.min(e.timeStamp, performance.now()), x: a.lx, y: a.ly, vx: n > 1 ? (L[0] - A[0]) * a.s / dt : 0, vy: n > 1 ? (L[1] - A[1]) * a.s / dt : 0, page: order[cur].id }; }
+/* o contato voltou logo depois de cair, no rumo em que a caneta ia: reabre o traço que acabou de fechar */
+let last = null;
+function rejoin(e, z) {
+  const l = last; last = null; if (!l || l.a.z !== z || S.tool !== l.a.it.k || items[items.length - 1] !== l.it || !undo.length || order[cur].id !== l.page) return false;
+  const dt = e.timeStamp - l.t, d = Math.hypot(e.clientX - l.x - l.vx * dt, e.clientY - l.y - l.vy * dt); if (dt < 0 || dt > 60 || d > 9 + .5 * Math.hypot(l.vx, l.vy) * dt || Math.hypot(e.clientX - l.x, e.clientY - l.y) > NEAR) return false;
+  items = undo.pop(); const a = l.a; a.it = { ...a.it, p: l.p }; a.segs = null; a.id = e.pointerId; a.joined = true; act = a; if (!z) ptr.set(a.id, [e.clientX, e.clientY]); histBtns(); render();
+  a.len += Math.hypot(e.clientX - a.lx, e.clientY - a.ly); a.lx = e.clientX; a.ly = e.clientY; feedAt(a, { clientX: e.clientX, clientY: e.clientY, pressure: e.pressure ?? .5, timeStamp: e.timeStamp }); paintLive(); return true;
 }
 /* outro toque chegou durante um traço: true = por enquanto é a mão; false = siga em frente */
 function second(e) {
@@ -621,15 +637,21 @@ function startInk(e, z, link = null) {
   else { act = { ...base, t: 'draw', it: { k: S.tool, c: o.c, w, ...(S.tool === 'pen' ? { n: o.n } : {}), p: [+x.toFixed(2), +y.toFixed(2), +(S.tool === 'pen' && o.n === 'p' ? .22 : pen && !S.flatPen ? e.pressure || .3 : .5).toFixed(3)] }, tl: e.timeStamp, v: .5 }; paintLive(); }
 }
 /* nenhum dedo na tela: se o navegador esqueceu de avisar que um toque acabou, limpa. Tem de ser na hora: depois de uma espera, o próximo traço já começou e seria cortado */
-for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (e.touches.length) return; const a = act;
+for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (e.touches.length) return; const a = act; if (a) a.twin = null;
   if (a && !a.pen && !a.mouse) { if (a.size !== undefined) up({ pointerId: a.id, pointerType: 'touch', type: n === 'touchend' ? 'pointerup' : 'pointercancel', timeStamp: e.timeStamp, clientX: a.lx, clientY: a.ly }); else if (a.t === 'pinch') { act = null; later(); } }
-  ptr.clear(); palms.clear(); }, { passive: true });
+  ptr.clear(); palms.clear(); quiet = false; }, { passive: true });
 function cancelStroke() { if (act?.t === 'erase' && act.gone.size) { items = act.before; } act = null; if (P) later(); }
 const blockTouch = e => { if (!e.target.closest('button,textarea')) e.preventDefault(); };
 /* Safari antigo arredonda o ponteiro para pixels inteiros; o evento de toque que vem logo depois traz a posição fina. */
 const feedAt = (a, q) => { const [x, y] = a.pt(q); feed(a, x, y, q.pressure, q.timeStamp); };
 function settlePending(a) { if (a?.wait) { const q = a.wait; a.wait = null; feedAt(a, q); } }
-function fineTouch(e) { blockTouch(e); const a = act, q = a?.wait; if (!q) return; for (const t of e.changedTouches) if (Math.hypot(t.clientX - q.clientX, t.clientY - q.clientY) < 2) { a.wait = null; feedAt(a, { clientX: t.clientX, clientY: t.clientY, pressure: q.pressure, timeStamp: q.timeStamp }); paintLive(); return; } }
+/* Se o navegador parou de mandar o ponteiro mas a caneta continua na tela, o traço segue pelos eventos de toque. quiet: sobrou um dedo de um gesto de dois. */
+let quiet = false;
+function rescue(e) {
+  const t = e.touches[0], z = !!e.target.closest('#zpad'); if (e.touches.length !== 1 || quiet || palms.size || editing || !['pen', 'mark', 'erase'].includes(S.tool) || (z ? !Z.on : Z.on || !touchWrites())) return;
+  const q = { pointerId: 'toque', pointerType: 'touch', width: 1, clientX: t.clientX, clientY: t.clientY, pressure: .5, timeStamp: e.timeStamp, target: e.target }; if (!act) { if (!rejoin(q, z)) startInk(q, z); if (act) act.byTouch = true; return; }
+  const a = act; a.seen = performance.now(); a.len += Math.hypot(q.clientX - a.lx, q.clientY - a.ly); a.lx = q.clientX; a.ly = q.clientY; if (a.len > 6) a.moved = true; if (a.t === 'draw') { feedAt(a, q); paintLive(); } else eraseAt(...a.pt(q)); }
+function fineTouch(e) { blockTouch(e); if (e.target.closest('button,textarea')) return; if (!act || act.byTouch) return rescue(e); const a = act, q = a?.wait; if (!q) return; for (const t of e.changedTouches) if (Math.hypot(t.clientX - q.clientX, t.clientY - q.clientY) < 2) { a.wait = null; feedAt(a, { clientX: t.clientX, clientY: t.clientY, pressure: q.pressure, timeStamp: q.timeStamp }); paintLive(); return; } }
 for (const el of [stage, $('zpad')]) { el.addEventListener('touchstart', blockTouch, { passive: false }); el.addEventListener('touchmove', fineTouch, { passive: false }); }
 for (const n of ['gesturestart', 'gesturechange', 'contextmenu', 'dblclick']) document.addEventListener(n, e => { if (!e.target.closest?.('textarea')) e.preventDefault(); }, { passive: false });
 stage.addEventListener('pointerdown', e => {
@@ -637,7 +659,7 @@ stage.addEventListener('pointerdown', e => {
   closePops();
   if (e.pointerType === 'pen') sawPen(e);
   if (e.pointerType === 'touch' && act?.pen) return;                    // palma apoiada
-  palms.delete(e.pointerId); if (second(e)) return;
+  palms.delete(e.pointerId); if (sameNib(e) || !act && !ptr.size && e.pointerType === 'touch' && rejoin(e, false)) { try { stage.setPointerCapture(e.pointerId); } catch {} return; } if (second(e)) return;
   if (fat(e) && touchWrites() && !Z.on && S.tool !== 'hand' && !act) return park(e);
   try { stage.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === 'touch') {
@@ -667,8 +689,21 @@ let liveRaf = 0;
 /* A ponta segue a caneta. Só o pedaço novo é redesenhado: em iPad antigo, redesenhar tudo faz o Safari entregar menos pontos e a letra fica quadrada. */
 function piece(p, i, n) { const s = [[p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]]; segment(p, i, n, s); const b = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of s) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return { s, b, q: (p[i * 3 + 2] + p[i * 3 + 5]) / 2 }; }
 const grow = (a, b) => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b;
-function paintLive() { liveRaf ||= requestAnimationFrame(() => { liveRaf = 0; const a = act; if (a?.t !== 'draw') return;
-  const it = a.it, p = it.p, r = a.raw, tip = r && (r[0] !== p[p.length - 3] || r[1] !== p[p.length - 2]), q = tip ? p.concat(r[0], r[1], p[p.length - 1]) : p, n = q.length / 3;
+/* O Safari leva alguns quadros para mostrar a tinta. Para ela não ficar atrás da caneta, a ponta desenhada se adianta um pouco no rumo e na curva do movimento.
+   É só na tela: o pedaço adiantado é refeito a cada ponto e nunca é gravado. h: [x, y, tempo] recentes; s: escala. */
+function ahead(h, s, T = 26) {
+  const n = h.length, L = h[n - 1]; let i = n - 2; while (i >= 0 && L[2] - h[i][2] < 10) i--; let j = i - 1; while (j >= 0 && h[i][2] - h[j][2] < 10) j--; if (j < 0) return [];
+  const A = h[i], B = h[j], d1 = L[2] - A[2], d0 = A[2] - B[2]; if (d1 > 60 || d0 > 60) return []; const x1 = (L[0] - A[0]) / d1, y1 = (L[1] - A[1]) / d1, x0 = (A[0] - B[0]) / d0, y0 = (A[1] - B[1]) / d0, v1 = Math.hypot(x1, y1) * s, v0 = Math.hypot(x0, y0) * s;
+  if (v1 < .06 || v0 < .03) return []; const turn = Math.atan2(x0 * y1 - y0 * x1, x0 * x1 + y0 * y1), k = Math.abs(turn); if (k > 1.3) return [];   // numa quina não dá para adivinhar
+  const w = turn / ((d0 + d1) / 2), D = Math.min(16, v1 * Math.max(.4, Math.min(1, v1 / v0)) * T) * (1 - k * .45) / s, o = Math.atan2(y1, x1) + w * d1 / 2, a = o + w * T * .25, b = o + w * T * .75, x = L[0] + Math.cos(a) * D / 2, y = L[1] + Math.sin(a) * D / 2;
+  return [[x, y], [x + Math.cos(b) * D / 2, y + Math.sin(b) * D / 2]];
+}
+let liveAt = 0;
+function paintLive() { if (liveRaf) return; if (performance.now() - liveAt > 7) return paintNow(); liveRaf = requestAnimationFrame(() => { liveRaf = 0; paintNow(); }); }
+function paintNow() { const a = act; if (a?.t !== 'draw') return; liveAt = performance.now(); clearTimeout(a.still);
+  const it = a.it, p = it.p, r = a.raw, tip = r && (r[0] !== p[p.length - 3] || r[1] !== p[p.length - 2]); let q = tip ? p.concat(r[0], r[1], p[p.length - 1]) : p;
+  if (a.h && !a.mouse && liveAt - a.at < 34) { const g = ahead(a.h, a.s); if (g.length) { if (q === p) q = p.slice(); for (const [x, y] of g) q.push(x, y, p[p.length - 1]); a.still = setTimeout(() => { if (act === a) paintNow(); }, 45); } }   // parou: a ponta volta para o lugar exato
+  const n = q.length / 3;
   if (!a.segs) { a.segs = []; a.tail = null; wipe(lctx); if (a.z) zClear(zl); }
   let dirty = a.tail; const pad = it.w * 2; const stable = p.length / 3 - 2;
   while (a.segs.length < stable) { const g = piece(p, a.segs.length, p.length / 3); a.segs.push(g); dirty = grow(dirty, g.b); }
@@ -683,10 +718,10 @@ function paintLive() { liveRaf ||= requestAnimationFrame(() => { liveRaf = 0; co
     else for (const g of all) { const b = g.b; if (b[0] > dirty[2] + pad || b[2] < dirty[0] - pad || b[1] > dirty[3] + pad || b[3] < dirty[1] - pad) continue;
       c.lineWidth = penW(it.w, g.q, it.n); c.beginPath(); g.s.forEach(([x, y], j) => j ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }
     c.restore(); };
-  on(lctx, view.s * dpr, view.x * dpr, view.y * dpr, setT); if (a.z) on(zl, zs() * dpr, -Z.x * zs() * dpr, -Z.y * zs() * dpr, zT); }); }
+  on(lctx, view.s * dpr, view.x * dpr, view.y * dpr, setT); if (a.z) on(zl, zs() * dpr, -Z.x * zs() * dpr, -Z.y * zs() * dpr, zT); }
 /* Estabilizador: tira o tremor quando a mão vai devagar e quase não interfere quando vai rápido. */
 function feed(a, x, y, q, t) {
-  const p = a.it.p, n = p.length, d = Math.hypot(x - p[n - 3], y - p[n - 2]) * a.s; a.raw = [x, y]; if (d < .9) return;
+  const p = a.it.p, n = p.length, d = Math.hypot(x - p[n - 3], y - p[n - 2]) * a.s; a.raw = [x, y]; a.at = performance.now(); (a.h ||= []).push([x, y, t]); if (a.h.length > 10) a.h.shift(); if (d < .9) return;
   const k = Math.min(1, .55 + d / 10), dt = Math.max(1, t - a.tl); a.tl = t; let pr; const nib = (y - p[n - 2]) * a.s / d * .04;
   if (a.pen) {                                  // caneta sem sensor manda sempre o mesmo valor: aí a pressão é simulada
     a.lo = Math.min(a.lo ?? q, q); a.hi = Math.max(a.hi ?? q, q); a.n = (a.n || 0) + 1; const f = a.hi - a.lo > .01 ? false : a.n > 11 ? true : S.flatPen;
@@ -720,6 +755,7 @@ function taper(it) {                              // pontas: a esferográfica te
   L.forEach((l, i) => { const f = Math.min(1, s0 + (1 - s0) * l / s, e0 + (1 - e0) * (T - l) / e); p[i * 3 + 2] = +(p[i * 3 + 2] * f).toFixed(3); }); return it;
 }
 function move(e) {
+  if (act?.twin != null && e.pointerId === act.twin) { if (performance.now() - (act.seen || 0) < 40) return; adopt(act); }
   const r = palms.get(e.pointerId);
   if (r) { const k = r.anchor; if (k && act?.t === 'draw' && act.from === r.id && e.timeStamp - k.t < 200 && Math.hypot(e.clientX - k.x, e.clientY - k.y) > 18) {   // o dedo parado também saiu andando: era zoom mesmo
       const a = [act.lx, act.ly], b = [e.clientX, e.clientY]; palms.delete(r.id); ptr.clear(); ptr.set(act.id, a); ptr.set(r.id, b); act = { t: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view }, turn: false, dx: 0 }; return later(); }
@@ -764,6 +800,8 @@ function move(e) {
     const k = Math.max(small < 1e9 ? 6 / small : 0, .12, Math.min(8, 1 + ((x - act.x) * gx + (y - act.y) * gy) / (gx * gx + gy * gy))); act.tf = { k, x: fx * (1 - k), y: fy * (1 - k) }; later(); }
 }
 function up(e) {
+  if (act?.twin != null) { if (e.pointerId === act.twin) { act.twin = null; return; } if (e.pointerId === act.id) return adopt(act); }
+  if (act?.t === 'pinch') quiet = true;
   const r = palms.get(e.pointerId); if (r && !(e.type === 'pointerup' && promote(r, e, true))) { palms.delete(e.pointerId); ptr.delete(e.pointerId); return; }
   ptr.delete(e.pointerId); if (act?.w && e.type === 'pointerup') { const [p, q] = act.w, m = p.id === e.pointerId ? p : q, s = m === p ? q : p;   // traço curto ou pontinho com a mão apoiada
     if (s.d < 2.5 && (m.d > 3 && Math.abs(m.t0 - s.t0) > 60 || e.timeStamp - m.t0 < 300 && m.t0 - s.t0 > 200)) inkFrom(m, s); else act.w = null; }
@@ -774,7 +812,7 @@ function up(e) {
   if (a.t === 'pan' && a.moved) later();
   if (a.pen) lastPen = e.timeStamp; else if (a.t === 'pan' && a.palm) return;
   const tap = !a.moved && e.timeStamp - a.t0 < 500;
-  if (e.type === 'pointercancel' && a.t === 'draw' && a.len > 8 && a.len / Math.max(1, e.timeStamp - a.t0) > .05) return commit([...items, finish(a)]);   // o sistema interrompeu: o que foi escrito fica
+  if (e.type === 'pointercancel' && a.t === 'draw' && a.len > 8 && a.len / Math.max(1, e.timeStamp - a.t0) > .05) { const k = note(a, e), it = finish(a); commit([...items, it]); last = { ...k, it }; return; }   // o sistema interrompeu: o que foi escrito fica
   if (e.type === 'pointercancel') { if (a.before) items = a.before; if (a.orig) sel = a.orig; return later(); }
   const still = a.t === 'move' || a.t === 'xf' || a.t === 'grp';
   if (tap && S.tool === 'lasso' && !still) { const it = topAt(a.x, a.y); if (it) return choose(it, a.had); }
@@ -787,7 +825,7 @@ function up(e) {
     if (tap && S.tool === 'text' && !a.noText) return tapText(a);
     if (!tap && a.moved && !penSeen && !hinted && atRest()) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; }
   if (a.t === 'draw' && a.size !== undefined && !a.pen && !a.mouse && !a.moved && e.timeStamp - a.t0 > 700) return later();      // mão parada na tela não vira pontinho
-  if (a.t === 'draw') { commit([...items, finish(a)]); if (a.z) zAdvance(a); return; }
+  if (a.t === 'draw') { const keep = isTouchInk(a) && note(a, e); const it = finish(a); commit([...items, it]); if (keep) { last = keep; last.it = it; } if (a.z) zAdvance(a); return; }
   if (a.t === 'size') { const h = zh() * zw / Z.w; Z.h = 0; S.zoomW = Z.w; S.zoomH = zPad(h) / innerHeight; saveS(); resize(); zShow(); return; }
   if (a.t === 'box') { zShow(); return; }
   if (a.t === 'erase') { if (a.gone.size) { const n = items; items = a.before; commit(n); } return; }

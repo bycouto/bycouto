@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Teste da caneta</title>
+<style>html,body{margin:0;height:100%;background:#efede8;color:#2b2926;font:16px/1.45 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden}body{display:flex;flex-direction:column}header{padding:14px 18px}h1{font-size:22px;margin:0 0 4px}p{margin:0}canvas{flex:1;min-height:0;width:100%;background:#fff;touch-action:none;display:block}pre{margin:0;padding:12px 18px;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;min-height:190px}button{font:inherit;min-height:44px;padding:0 18px;border:1px solid #8a5f47;border-radius:22px;background:none;color:inherit;margin-top:8px}</style></head>
+<body><header><h1>Teste da caneta</h1><p>Escreva <b>planner</b> com letra de mão na parte branca, no seu ritmo normal. Depois tire uma foto desta tela.</p><button id="b">Limpar</button></header><canvas id="c"></canvas><pre id="o">Nada fica gravado nem é enviado.</pre>
+<script>
+'use strict';
+const live = new Map(); const c = document.getElementById('c'), g = c.getContext('2d'), o = document.getElementById('o'); let d = Math.min(3, devicePixelRatio || 1), s, timer;
+function reset() { c.width = c.clientWidth * d; c.height = c.clientHeight * d; g.scale(d, d); g.lineWidth = 2.5; g.lineCap = g.lineJoin = 'round'; s = { n: 0, up: 0, cancel: 0, tcancel: 0, both: 0, near: 0, gaps: [], back: [], w: [], dt: [], jump: 0, types: new Set(), late: 0, len: [] }; live.clear(); o.textContent = 'Nada fica gravado nem é enviado.'; }
+let end = null; const COL = ['#1d3f8f', '#b3261e', '#1b7a3d', '#a05a00', '#6b2fa0'];
+const at = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+c.addEventListener('pointerdown', e => { const [x, y] = at(e); s.n++; s.types.add(e.pointerType); if (live.size) { s.both++; for (const q of live.values()) if (Math.hypot(q.x - x, q.y - y) < 45) s.near++; }
+  if (end) { const t = Math.round(e.timeStamp - end.t), k = Math.round(Math.hypot(x - end.x, y - end.y)); s.gaps.push(t); if (t < 70) s.back.push(t + 'ms/' + k + 'px'); } live.set(e.pointerId, { x, y, t: e.timeStamp, l: 0, c: COL[s.n % 5] }); s.w.push(e.width); g.fillStyle = COL[s.n % 5]; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); });
+c.addEventListener('pointermove', e => { const q = live.get(e.pointerId); if (!q) return; const [x, y] = at(e), k = Math.hypot(x - q.x, y - q.y); s.jump = Math.max(s.jump, k); s.dt.push(e.timeStamp - q.t); s.w.push(e.width); q.l += k; g.strokeStyle = q.c; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(x, y); g.stroke(); q.x = x; q.y = y; q.t = e.timeStamp; });
+for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { const q = live.get(e.pointerId); if (!q) return; live.delete(e.pointerId); s[n === 'pointerup' ? 'up' : 'cancel']++; s.len.push(Math.round(q.l)); end = { t: e.timeStamp, x: q.x, y: q.y }; clearTimeout(timer); timer = setTimeout(show, 700); });
+for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) c.addEventListener(n, e => { e.preventDefault(); if (n === 'touchcancel') s.tcancel++; if (n === 'touchmove' && !live.size) s.late++; }, { passive: false });
+const med = a => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+function show() { const w = s.w.map(v => Math.round(v)); o.textContent = `toques: ${s.n} (${[...s.types].join(', ')})   cancelados: ${s.cancel}/${s.tcancel}   sem ponteiro: ${s.late}
+dois ao mesmo tempo: ${s.both}   colados: ${s.near}
+voltou em menos de 70 ms: ${s.back.length}   ${s.back.slice(0, 8).join('  ')}
+pausas (ms): ${s.gaps.slice(-14).join(' ')}
+tamanho dos traços (px): ${s.len.slice(-14).join(' ')}
+largura do contato: ${Math.min(...w)} a ${Math.max(...w)}   ponto a cada ${med(s.dt).toFixed(0)} ms (máx. ${Math.max(0, ...s.dt).toFixed(0)})   maior salto: ${s.jump.toFixed(0)} px
+tela ${innerWidth}x${innerHeight} @${devicePixelRatio}   ${(navigator.userAgent.match(/Version\/[\d.]+/) || [''])[0]}`; }
+document.getElementById('b').onclick = reset; addEventListener('resize', reset); reset();
+</script></body></html>
