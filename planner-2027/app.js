@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 15;
+const VERSAO = 16;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -205,7 +205,7 @@ function draw(c, it) {
 }
 let drawn = null, cost = 0;                 // última vista desenhada e quanto tempo levou
 function render(moving) {
-  if (moving !== true) flipBtn();
+  if (moving !== true) { flipBtn(); zoomUi(); }
   if (moving === true && cost > 9 && drawn) {   // iPad antigo ou página cheia: move a imagem pronta e redesenha ao soltar
     const k = view.s / drawn.s; pageEl.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
     ink.style.transform = `translate(${view.x - drawn.x * k}px,${view.y - drawn.y * k}px) scale(${k})`; wipe(lctx); zBox(); return drawSel();
@@ -218,10 +218,11 @@ function render(moving) {
   ictx.restore(); cost = performance.now() - t0; wipe(lctx); drawSel(); zBox(); zRender(); if (act?.t === 'draw') { act.segs = null; paintLive(); }
 }
 let raf = 0; const later = () => { raf ||= requestAnimationFrame(() => { raf = 0; render(!!act && (act.t === 'pan' || act.t === 'pinch')); }); };
+const ZMAX = 12;   // quantas vezes a página inteira
 function clampView() {
-  view.s = Math.min(fit * 6, Math.max(fit, view.s)); const w = W * view.s, h = H * view.s;
+  view.s = Math.min(fit * ZMAX, Math.max(fit, view.s)); const w = W * view.s, h = H * view.s;
   view.x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, view.x));
-  view.y = h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, view.y));
+  view.y = h <= vh ? (vh - h) / 2 : Math.min(!Z.on && view.s > rest * 1.05 ? 56 : 0, Math.max(vh - h, view.y));
 }
 const halves = () => !Z.on && rest > fit * 1.02;
 const atRest = () => Math.abs(view.s - rest) < rest * .01;
@@ -242,6 +243,13 @@ function resize() {
   if (was) settle(mid > .5 ? 1 : 0); else clampView(); zSize(); zShow(true); render(); if (editing) placeText();
 }
 $('fit').onclick = () => { commitText(); S.half = !S.half; saveS(); view.s = rest; resize(); toast(S.half ? 'Meia página: a setinha na borda mostra a outra metade' : 'Página inteira', 2200); };
+
+/* zoom da página pelos botões (no menu e, com a página ampliada, no canto de cima): o centro da tela fica no lugar */
+function zoomTo(s) { commitText(); anim++; const k = (s = Math.min(fit * ZMAX, Math.max(rest, s))) / view.s; if (s < rest * 1.02) { const m = (vw / 2 - view.x) / view.s / W; settle(m > .5 ? 1 : 0); } else { view = { s, x: vw / 2 - (vw / 2 - view.x) * k, y: vh / 2 - (vh / 2 - view.y) * k }; clampView(); } render(); }
+function zoomUi() { const on = !Z.on && view.s > rest * 1.02, t = Math.round(view.s / rest * 100) + '%'; $('mag').hidden = !on; for (const b of document.querySelectorAll('.zt')) if (b.textContent !== t) b.textContent = t; }
+for (const b of document.querySelectorAll('.zd')) { b.innerHTML = icon(ICONS.minus); b.onclick = () => zoomTo(view.s / 1.4); }
+for (const b of document.querySelectorAll('.zi')) { b.innerHTML = icon(ICONS.plus); b.onclick = () => zoomTo(view.s * 1.4); }
+for (const b of document.querySelectorAll('.zt')) b.onclick = () => zoomTo(rest);
 
 /* ---------- histórico e páginas ---------- */
 function commit(next) { const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; if (S.wrote !== order[cur].id) { S.wrote = order[cur].id; saveS(); } persist();
@@ -725,7 +733,7 @@ function move(e) {
       if (!act.swipe && z > 28 && z > Math.abs(dx)) act.turn = false;
       else { if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy)) act.swipe = true; if (act.swipe) { act.dx = dx; view.x = act.v.x + dx; later(); } return; }
     }
-    const s = Math.min(fit * 6, Math.max(fit, act.v.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / act.d)), k = s / act.v.s;
+    const s = Math.min(fit * ZMAX, Math.max(fit, act.v.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / act.d)), k = s / act.v.s;
     view = { s, x: m[0] - r.left - (act.m[0] - r.left - act.v.x) * k, y: m[1] - r.top - (act.m[1] - r.top - act.v.y) * k }; clampView(); later(); return; }
   if (e.pointerId !== act.id) return;
   act.seen = performance.now(); act.len += Math.hypot(e.clientX - act.lx, e.clientY - act.ly); act.lx = e.clientX; act.ly = e.clientY;
@@ -791,7 +799,7 @@ function up(e) {
 for (const el of [stage, $('zpad')]) { el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
 function tapText(a) { const f = items.findLast(i => i.k === 'text' && hit(i, a.x, a.y, 4)); const o = S.text, w = o.z; if (f) return choose(f); openText({ k: 'text', c: o.c, f: o.f, w, x: a.x, y: a.y - w * .65, v: '' }, true); }
 stage.addEventListener('wheel', e => { e.preventDefault(); if (editing) commitText();
-  if (e.ctrlKey || e.metaKey) { const r = stage.getBoundingClientRect(), s = Math.min(fit * 6, Math.max(fit, view.s * Math.exp(-e.deltaY / 200))), k = s / view.s, x = e.clientX - r.left, y = e.clientY - r.top; view = { s, x: x - (x - view.x) * k, y: y - (y - view.y) * k }; }
+  if (e.ctrlKey || e.metaKey) { const r = stage.getBoundingClientRect(), s = Math.min(fit * ZMAX, Math.max(fit, view.s * Math.exp(-e.deltaY / 200))), k = s / view.s, x = e.clientX - r.left, y = e.clientY - r.top; view = { s, x: x - (x - view.x) * k, y: y - (y - view.y) * k }; }
   else { view.x -= e.deltaX; view.y -= e.deltaY; } clampView(); later(); }, { passive: false });
 stage.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && P) { const [x, y] = pt(e); stage.style.cursor = linkAt(x, y) ? 'pointer' : 'crosshair'; } });
 stage.addEventListener('mousemove', e => { if (!act && P) { const [x, y] = pt(e); stage.style.cursor = linkAt(x, y) ? 'pointer' : 'crosshair'; } });

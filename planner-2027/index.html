@@ -49,6 +49,7 @@
   <canvas id="ink"></canvas><canvas id="live"></canvas>
   <div id="sel" hidden><span id="selN" hidden></span><button id="selEdit">Escrever</button><button id="selDel">Apagar</button><button id="selDup">Duplicar</button><button id="selCrop">Recortar</button><button id="selBack">Pôr atrás</button><button id="selCol">Cor</button></div>
   <button id="flip" hidden></button>
+  <div id="mag" class="mag" hidden><button class="zd" aria-label="Diminuir o zoom da página"></button><button class="zt" aria-label="Voltar ao tamanho normal">100%</button><button class="zi" aria-label="Aumentar o zoom da página"></button></div>
   <div id="zbox" hidden><b></b></div>
   <p id="toast" role="status"></p>
 </main>
@@ -60,6 +61,7 @@
 <div id="opts" hidden role="group" aria-label="Opções da ferramenta"></div>
 <div id="pop" hidden>
   <p id="where"></p><p id="state"></p><p id="ver"></p>
+  <div class="mag"><span>Zoom</span><button class="zd" aria-label="Diminuir o zoom da página"></button><button class="zt" aria-label="Voltar ao tamanho normal">100%</button><button class="zi" aria-label="Aumentar o zoom da página"></button></div>
   <div id="themes" role="group" aria-label="Tema de cores"></div>
   <button id="dup">Duplicar esta página em branco</button>
   <button id="delp">Apagar esta cópia</button>
