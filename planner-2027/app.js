@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 20;
+const VERSAO = 21;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -877,13 +877,29 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
 /* ---------- conta: entrar com código por e-mail, sair, apagar ---------- */
 $('acct').hidden = !Conta.on();
 const contaStart = () => { if (Conta.on() && Conta.ready()) Store.join(Conta.cloud, () => order[cur]?.id).catch(() => {}); };
-const WHY = { offline: 'Sem conexão. Tente de novo.', over_email_send_rate_limit: 'Muitos pedidos agora. Espere um minuto e tente de novo.', over_request_rate_limit: 'Muitas tentativas. Espere um minuto.', otp_expired: 'Código errado ou vencido. Confira ou peça outro.', email_address_not_authorized: 'O envio de e-mails ainda não está liberado.', email_address_invalid: 'Confira o e-mail.', validation_failed: 'Confira o e-mail.' };
-const contaSay = (t = '') => { $('ctMsg').textContent = t; }, contaStep = s => { for (const n of ['Mail', 'Code', 'Me']) $('ct' + n).hidden = n !== s; contaSay(); };
+const WHY = { offline: 'Sem conexão. Tente de novo.', over_email_send_rate_limit: 'Muitos pedidos agora. Espere um minuto e tente de novo.', over_request_rate_limit: 'Muitas tentativas. Espere um minuto.', otp_expired: 'Código errado ou vencido. Confira ou peça outro.', email_address_not_authorized: 'O envio de e-mails ainda não está liberado.', email_address_invalid: 'Confira o e-mail.', validation_failed: 'Confira o e-mail.', cpf: 'Confira o CPF.', nome: 'Escreva nome e sobrenome.', cupom: 'Esse cupom não vale ou já venceu.', ja_tem: 'Sua conta já tem o acesso deste ano.', mudou: 'O valor mudou. Confira e continue.', muitos: 'Muitas tentativas hoje. Tente de novo amanhã.', asaas: 'O pagamento não abriu. Tente de novo daqui a pouco.' };
+const contaSay = (t = '') => { $('ctMsg').textContent = t; }, contaStep = s => { for (const n of ['Mail', 'Code', 'Me', 'Pay', 'Link']) $('ct' + n).hidden = n !== s; contaSay(); };
 async function contaTry(b, f) { if (b.disabled) return; b.disabled = true; contaSay(); try { await f(); } catch (e) { contaSay(WHY[e.code] || 'Não deu certo. Tente de novo.'); } b.disabled = false; }
 let mailTo = '';
 $('acct').onclick = async () => { $('pop').hidden = true; const me = Conta.me(), d = $('conta'); contaStep(Conta.ready() ? 'Me' : 'Mail'); $('ctT').textContent = Conta.ready() ? 'Minha conta' : 'Entrar na conta'; d.showModal();
   if (!Conta.ready()) { $('ctE').value = me?.email || mailTo; $('ctE').readOnly = !!me?.email; if (me?.email) contaSay('Entre de novo com o mesmo e-mail para continuar.'); return; }
-  $('ctWho').textContent = me.email; $('ctPlan').textContent = ''; try { const a = await Conta.access(), t = new Date(a.trial_until), p = a.paid_until && new Date(a.paid_until), e = p > t ? p : t, D = e.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); $('ctPlan').textContent = e < Date.now() ? 'Acesso encerrado em ' + D : (e === p ? 'Acesso até ' : 'Teste grátis até ') + D; } catch {} };
+  $('ctWho').textContent = me.email; $('ctPlan').textContent = ''; try { const a = await Conta.access(), t = new Date(a.trial_until), p = a.paid_until && new Date(a.paid_until), e = p > t ? p : t, D = e.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); $('ctPlan').textContent = e < Date.now() ? 'Acesso encerrado em ' + D : (e === p ? 'Acesso até ' : 'Teste grátis até ') + D; } catch {} saleAsk(); };
+/* compra: o preço vem sempre do servidor; o app só mostra */
+let sale = null, payWait = false; const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+async function saleAsk() { $('ctBuy').hidden = true; try { sale = await Conta.sale({ ver: true }); } catch { return; } if (!sale.aberta || sale.tem) return; $('ctBuy').textContent = `Comprar o acesso ${sale.ano}`; $('ctBuy').hidden = false; }
+function saleShow() { const v = $('pyForm').value || 'pix'; $('pyForm').innerHTML = `<option value="pix">Pix: ${brl(sale.valor)}</option>` + sale.parcelas.map(p => `<option value="${p.n}">Cartão ${p.n === 1 ? 'à vista: ' + brl(p.total) : `em ${p.n}x: total ${brl(p.total)}`}</option>`).join(''); $('pyForm').value = v; saleSum(); }
+function saleSum() { const v = $('pyForm').value, p = sale.parcelas[v === 'pix' ? 0 : v - 1]; $('pySum').innerHTML = `<b>Total: ${brl(p.total)}</b>${p.n > 1 ? ` em ${p.n}x de cerca de ${brl(p.total / p.n)}, com a taxa do parcelamento (${brl(p.total - sale.valor)})` : ''}<br>Acesso até 31 de dezembro de ${sale.ano}. Não renova sozinho.`; return p.total; }
+$('ctBuy').onclick = () => { contaStep('Pay'); $('ctT').textContent = 'Comprar o acesso ' + sale.ano; $('pyCup').value = sale.cupom || ''; saleShow(); };
+$('pyForm').onchange = saleSum;
+$('pyUse').onclick = () => contaTry($('pyUse'), async () => { const c = $('pyCup').value.trim(); sale = await Conta.sale({ ver: true, cupom: c }); saleShow(); contaSay(c && !sale.cupom ? WHY.cupom : sale.cupom ? 'Cupom aplicado.' : ''); });
+$('pyCpf').oninput = e => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = d.replace(/(\d{3})(?=\d)/, '$1.').replace(/(\.\d{3})(?=\d)/, '$1.').replace(/(\.\d{3}\.\d{3})(?=\d)/, '$1-'); };
+$('ctPay').onsubmit = e => { e.preventDefault(); contaTry($('pyGo'), async () => { const v = $('pyForm').value, cupom = $('pyCup').value.trim();
+  if (cupom.toUpperCase() !== (sale.cupom || '')) { sale = await Conta.sale({ ver: true, cupom }); saleShow(); return contaSay(cupom && !sale.cupom ? WHY.cupom : 'O valor mudou. Confira e continue.'); }
+  try { const r = await Conta.sale({ forma: v === 'pix' ? 'pix' : 'cartao', parcelas: v === 'pix' ? 1 : +v, total: saleSum(), cupom, nome: $('pyName').value, cpf: $('pyCpf').value }); if (!/^https:\/\/([a-z0-9-]+\.)*asaas\.com\//.test(r.link || '')) throw { code: 'asaas' };
+    $('pyLink').href = r.link; $('pyCpf').value = ''; contaStep('Link'); payWait = true; } catch (x) { if (x.code === 'mudou') { sale = await Conta.sale({ ver: true, cupom }); saleShow(); } throw x; } }); };
+async function paySee(quiet) { const a = await Conta.access(); if (!(a.paid_until && new Date(a.paid_until) > Date.now())) { if (!quiet) contaSay('O pagamento ainda não chegou. O Pix leva poucos minutos; o cartão pode demorar um pouco mais.'); return; } payWait = false; $('conta').close(); toast('Pagamento confirmado. O acesso está liberado!', 5000); contaStart(); }
+$('pySee').onclick = () => contaTry($('pySee'), () => paySee());
+document.addEventListener('visibilitychange', () => { if (payWait && !document.hidden) for (const t of [800, 6000, 20000]) setTimeout(() => payWait && paySee(true).catch(() => {}), t); });
 $('ctMail').onsubmit = e => { e.preventDefault(); contaTry($('ctGo'), async () => { mailTo = $('ctE').value.trim().toLowerCase(); await Conta.code(mailTo); $('ctTo').textContent = 'Enviamos um código para ' + mailTo + '. Se não chegar, olhe o spam.'; $('ctC').value = ''; contaStep('Code'); $('ctC').focus(); }); };
 $('ctCode').onsubmit = e => { e.preventDefault(); contaTry($('ctOk'), async () => { await Conta.enter(mailTo, $('ctC').value.replace(/\D/g, '')); $('conta').close(); toast('Conta conectada. Juntando suas anotações…'); contaStart(); }); };
 $('ctAgain').onclick = () => contaStep('Mail'); $('ctX').onclick = () => $('conta').close();

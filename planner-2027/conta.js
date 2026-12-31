@@ -35,6 +35,7 @@ const Conta = (() => {
     code: email => http('/auth/v1/otp', { body: { email, create_user: true, data: { privacidade: '2026-12-31' } } }),
     enter: async (email, token) => keep(await (await http('/auth/v1/verify', { body: { type: 'email', email, token } })).json()),
     access: async () => (await (await api('/rest/v1/access?select=trial_until,paid_until', { method: 'GET' })).json())[0],
+    sale: async b => (await api('/functions/v1/comprar', { body: b, timeout: 45000 })).json(),
     leave: async () => { await api('/auth/v1/logout?scope=local').catch(() => {}); write(null); },
     erase: async () => { await api('/functions/v1/apagar-conta', { body: {}, timeout: 90000 }); write(null); }
   };
