@@ -76,7 +76,7 @@ function setTheme(k) {
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
 const GATE = false;                                // pedir conta para escrever: ligar no lançamento
-const VERSAO = 25;
+const VERSAO = 26;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -279,9 +279,12 @@ function putBack(list) {                          // devolve cada página ao lug
   cur = order.indexOf(me); return saveOrder(); }
 /* data impressa na página de dia; a da semana fica em branco, para a pessoa preencher */
 function stamp(c) {
-  const o = order[cur]; if (!o?.d || kind(o.t) !== 'day') return; const [m, d] = split(o), put = (t, x, y, f, al = 'left', mw) => { c.font = f; c.textAlign = al; c.fillText(t, x, y, mw); }, z = n => String(n).padStart(2, '0');
-  c.save(); c.fillStyle = TH.m ? TH.v[3] : '#4d4a46'; c.textBaseline = 'alphabetic';
-  const f = '400 42px "Poiret One"'; put(z(d), 181, 78, f, 'center'); put(z(m), 263, 78, f, 'center'); put('27', 344, 78, f, 'center'); put(DAYS[dow(m, d)], 388, 77, '400 27px "Poiret One"');
+  const o = order[cur]; if (kind(o?.t) !== 'day') return; c.save(); c.fillStyle = c.strokeStyle = TH.m ? TH.v[3] : '#4d4a46'; c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.lineCap = 'round'; c.lineWidth = 1.4;
+  const Y = 78, z = n => String(n).padStart(2, '0'), bar = x => { c.beginPath(); c.moveTo(x, Y + 4); c.lineTo(x + 15, Y - 34); c.stroke(); return x + 15; };
+  if (!o.d) { bar(205); bar(287); return c.restore(); }          // página sem data: só as barras, para preencher
+  /* cada número entra pela tinta dele, não pela caixa da letra: o espaço até a barra fica igual em 11, 08 ou 30 */
+  const [m, d] = split(o), put = (t, x, f) => { c.font = f; const b = c.measureText(t); c.fillText(t, x + b.actualBoundingBoxLeft, Y); return x + b.actualBoundingBoxLeft + b.actualBoundingBoxRight; }, f = '400 42px "Poiret One"', G = 7;
+  let x = put(z(d), 150, f); x = put(z(m), bar(x + G - 4) + G - 4, f); x = put('27', bar(x + G - 4) + G - 4, f); put(DAYS[dow(m, d)], x + 20, '400 27px "Poiret One"');
   c.restore();
 }
 const HEAD = [0, 1, 2, 3, 4, 5, 6].map(i => [[12, 274, 541, 806][i % 4], i < 4 ? 103 : 437, [262, 267, 265, 263][i % 4], 33]);   // faixas com o nome do dia na página da semana

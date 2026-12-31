@@ -50,8 +50,8 @@ def dots():                  # mesma malha: 18,3 de passo em 550x800
     z = 4; from PIL import ImageDraw; m = Image.new('L', (550 * z, 800 * z)); d = ImageDraw.Draw(m)
     for i in range(31):
         for j in range(45):
-            x, y = (0.70 + i * 18.252) * z, (0.66 + j * 18.128) * z; d.ellipse([x - .95 * z, y - .95 * z, x + .95 * z, y + .95 * z], fill=255)
-    im = Image.new('RGBA', m.size, (0xb0,) * 3 + (0,)); im.putalpha(m.resize((550, 800), Image.LANCZOS).resize(m.size) if 0 else m); return png(im)
+            x, y = (0.70 + i * 18.252) * z, (0.66 + j * 18.128) * z; d.ellipse([x - .95 * z, y - .95 * z, x + .95 * z, y + .95 * z], fill=62)
+    im = Image.new('RGBA', m.size, (0,) * 3 + (0,)); im.putalpha(m.resize((550, 800), Image.LANCZOS).resize(m.size) if 0 else m); return png(im)
 def wheel(p):
     s = p.new_shape(); c = pymupdf.Point(553 * K, 400 * K); r = 258 * K
     for i in range(1, 11): s.draw_circle(c, r * i / 10)
@@ -74,6 +74,12 @@ def trocar(doc, nums, fonte, papel, alturax, larg=1.0):
             elif abs(d[0]) < .01: b = pymupdf.Rect(l, b.y0 + 1, l + 2, b.y1 - 1)
             p.add_redact_annot(b, fill=False, cross_out=False)
         if S: p.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE)
+        if n % 4 == 0 and 4 < n < 53:                # as barras da data saem: o app escreve a data inteira, com espacos iguais
+            for b in p.get_text('dict')['blocks']:
+                for l in b.get('lines', []):
+                    for t in l['spans']:
+                        if t['text'].strip() == '/ /': q = pymupdf.Rect(t['bbox']); m = (q.y0 + q.y1) / 2; p.add_redact_annot(pymupdf.Rect(q.x0 + 1, m, q.x1 - 1, m + 2), fill=False, cross_out=False)
+            p.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE, graphics=pymupdf.PDF_REDACT_LINE_ART_NONE)
         gone = []
         if n % 4 == 3 and 4 < n < 52: gone = [(1045, 443, 17, 20), (1045, 627, 17, 20)]
         if n == 83: gone = [(x - 1, 169, 31, 32) for x in (816, 869, 922, 974, 1026)] + [(x - 1, 326, 28, 32) for x in (816, 847, 877, 909, 940, 972, 1003, 1035)]
