@@ -7,9 +7,12 @@ const Store = (() => {
   const mem = new Map(), heads = new Map(), queue = new Set(), seen = new Set();
   const local = new Set(); let lt = 0, dev = '', idb = null, col = null, chunks = null, timer = 0, busy = false, wait = 0, onRemote = () => {}, onState = () => {}, state = 'local';
   const setState = s => { if (s !== state) { state = s; onState(s); } };
-  const ready = new Promise(ok => { try { const r = indexedDB.open('planner-2027', 1);
+  const RESCUE = 'planner-2027-resgate';
+  const opened = new Promise(ok => { try { const r = indexedDB.open('planner-2027', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { idb = r.result; ok(); }; r.onerror = r.onblocked = () => ok(); } catch { ok(); } });
   const run = (mode, fn) => new Promise((ok, no) => { const t = idb.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); });
+  const ready = opened.then(async () => { try { const o = JSON.parse(localStorage.getItem(RESCUE)); if (!o) return;
+    for (const k in o) { const v = idb && await run('readonly', s => s.get(k)); if (!v || v.rev < o[k].rev) { if (idb) await run('readwrite', s => s.put(o[k], k)); else mem.set(k, o[k]); } } if (idb) localStorage.removeItem(RESCUE); } catch {} });
   async function get(k) { await ready; if (mem.has(k)) return mem.get(k); if (!idb) return; const v = await run('readonly', s => s.get(k)).catch(() => undefined); if (v !== undefined && !mem.has(k)) mem.set(k, v); return mem.get(k); }
   async function put(k, v) { mem.set(k, v); await ready; if (idb) await run('readwrite', s => s.put(v, k)).catch(() => {}); }
   async function del(k) { mem.delete(k); await ready; if (idb) await run('readwrite', s => s.delete(k)).catch(() => {}); }
@@ -57,7 +60,12 @@ const Store = (() => {
     busy = false; if (queue.size && !timer) timer = setTimeout(flush, 800);
   }
   async function save(id, items) { const r = mem.get('page:' + id) || await get('page:' + id); mem.set('page:' + id, { ...r, items, rev: Date.now(), base: r?.base || 0, dirty: true }); local.add('page:' + id); clearTimeout(lt); lt = setTimeout(writeLocal, 350); later(id); }
-  function writeLocal() { clearTimeout(lt); for (const k of local) { local.delete(k); if (mem.has(k)) put(k, mem.get(k)); } }
+  function writeLocal() { clearTimeout(lt); const w = []; for (const k of local) { local.delete(k); if (mem.has(k)) w.push(put(k, mem.get(k))); } return Promise.all(w); }
+  /* saindo do app: o banco pode não terminar a tempo, então o que falta vai também para uma cópia imediata, conferida na próxima abertura */
+  function leave() {
+    if (local.size) { const o = {}; for (const k of local) if (mem.has(k)) o[k] = mem.get(k); try { localStorage.setItem(RESCUE, JSON.stringify(o)); } catch {} writeLocal().then(() => { if (!local.size) localStorage.removeItem(RESCUE); }).catch(() => {}); }
+    flush();
+  }
   function later(id) { queue.add(id); if (col && !wait) { clearTimeout(timer); timer = setTimeout(flush, 1200); } }
   async function remove(id) { queue.delete(id); local.delete('page:' + id); const h = heads.get(id); heads.delete(id); await del('page:' + id); if (!col) return; try { await col.doc(id).delete(); if (h?.slot) for (const s of [h.slot.slice(0, -1) + '0', h.slot.slice(0, -1) + '1']) for (let k = 0; k < h.n + 1; k++) await chunks.doc(`${id}-${s}-${k}`).delete(); } catch {} }
   async function connect() {
@@ -70,6 +78,6 @@ const Store = (() => {
       for (const id of changed) { const r = await get('page:' + id); if (!r || r.base !== heads.get(id)?.rev) onRemote(id); }
       flush(); }, () => { col = null; setState('local'); });
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { writeLocal(); flush(); } }); addEventListener('pagehide', () => { writeLocal(); flush(); }); addEventListener('online', () => { wait = 0; flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); }); addEventListener('pagehide', leave); addEventListener('online', () => { wait = 0; flush(); });
   return { get, put, save, remove, pull, connect, load: async id => (await get('page:' + id))?.items, known: () => [...heads.keys()], state: () => state, on: (r, s) => { onRemote = r; onState = s; } };
 })();
