@@ -41,16 +41,16 @@ function toast(m, ms = 1600) { const t = $('toast'); t.textContent = m; t.classL
 function ask(m) { return new Promise(ok => { const d = $('dlg'); d.querySelector('p').textContent = m; d.returnValue = 'n';
   d.querySelectorAll('button').forEach(b => b.onclick = () => d.close(b.value)); d.onclose = () => ok(d.returnValue === 'y'); d.showModal(); }); }
 
-/* ---------- temas: mesmas letras, outras cores. A arte da página é tingida na hora (m: papel, k: letras; dark: inverte antes) ---------- */
+/* ---------- temas: mesmas letras, outras cores. A arte da página é tingida na hora (m: papel, k: letras; dark: inverte antes; deep: papel mais fundo) ---------- */
 const THEMES = {
   papel: { n: 'Papel', v: ['#d9d6cf', '#efede8', '#f7f5f1', '#2b2926', '#dfdbd3', '#8a5f47', '#69645d'], page: '#e3e1dd' },
-  ceu: { n: 'Azul bebê', m: '#e3ebf1', k: '#22303d', v: ['#c3cdd5', '#e9eef2', '#f6f8fa', '#22303d', '#d5dde3', '#5f7d96', '#59656f'], page: '#d9e1e7' },
-  manteiga: { n: 'Manteiga', m: '#f8f0d2', k: '#3a3018', v: ['#d8cfae', '#f4eed8', '#fbf8ec', '#3a3018', '#e6dec3', '#94803f', '#6b6247'], page: '#ece4c8' },
-  rose: { n: 'Rosa bebê', m: '#f6e6e5', k: '#40282b', v: ['#d9c7c6', '#f3e9e8', '#faf6f5', '#40282b', '#e6d8d7', '#a0686d', '#735e5f'], page: '#eadcdb' },
-  matcha: { n: 'Verde', m: '#e6eadd', k: '#2a3326', v: ['#c4cabb', '#e9ece3', '#f6f8f2', '#2a3326', '#d6dbcd', '#6b7a5b', '#5c6455'], page: '#dbe0d2' },
-  lavanda: { n: 'Lavanda', m: '#e9e5ee', k: '#2f2a3a', v: ['#cbc6d2', '#ece9f0', '#f8f6fa', '#2f2a3a', '#dad6e0', '#776a8b', '#645e6e'], page: '#dfdbe5' },
+  ceu: { n: 'Azul', m: '#a9d6da', k: '#4b0715', v: ['#a3b4b9', '#d9e2e4', '#eef2f3', '#4b0715', '#c3d0d3', '#7c3a48', '#6e4550'], page: '#bbcace' },
+  manteiga: { n: 'Areia', m: '#f2e5e5', k: '#4d4624', v: ['#d3c6ba', '#f2ebe5', '#faf6f2', '#4d4624', '#e2d7cc', '#7d7440', '#6a6340'], page: '#ece2da' },
+  rose: { n: 'Rosa', m: '#ddbfbc', k: '#4b0715', v: ['#c99c9d', '#edd3d2', '#f8ebea', '#4b0715', '#e0bfbe', '#8f3f4e', '#7a3e48'], page: '#deb5b5' },
+  matcha: { n: 'Musgo', dark: true, m: '#f6eee6', k: '#443d12', v: ['#3a351a', '#4a4423', '#544d29', '#ece2da', '#6c6439', '#cdbf8d', '#cdc5ac'], page: '#5a532c' },
+  lavanda: { n: 'Lavanda', m: '#c7c8d4', k: '#3b1a30', v: ['#b3a9b8', '#e2dce5', '#f3f0f4', '#3b1a30', '#d0c7d4', '#74506b', '#665060'], page: '#cbc2cf' },
   cafe: { n: 'Café', m: '#e6d8c8', k: '#38261a', v: ['#bba893', '#e2d5c6', '#f3ebe1', '#38261a', '#d0c0ae', '#7d583c', '#68543f'], page: '#d9cab9' },
-  bordo: { n: 'Bordô', dark: true, m: '#f0e2d8', k: '#3a141c', v: ['#281015', '#42191f', '#4b2027', '#f0e2d8', '#5c2b33', '#d0a08c', '#c2a39d'], page: '#431921' },
+  bordo: { n: 'Bordô', dark: true, deep: true, m: '#efcbca', k: '#43000c', v: ['#2e040c', '#40060f', '#5a1220', '#ecd0ce', '#6f2433', '#deb5b5', '#cfa3a4'], page: '#4b0715' },
   noite: { n: 'Noite', dark: true, m: '#f3ead9', k: '#1b1c26', v: ['#121319', '#22242e', '#2a2c38', '#ece4d6', '#363948', '#d3a86b', '#aaa497'], page: '#25262f' } };
 let TH = THEMES.papel; const tint = $('tint'), tones = new Map();
 /* no tema escuro, tinta escura aparece clara na tela; o que fica guardado é a cor original */
@@ -65,7 +65,7 @@ function dye() {                                  // pinta a página atual com a
 function dyeTo(cv, im) {
   const w = im.naturalWidth, h = im.naturalHeight, g = cv.getContext('2d'); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const op = (m, c) => { g.globalCompositeOperation = m; g.fillStyle = c; g.fillRect(0, 0, w, h); };
-  g.globalCompositeOperation = 'source-over'; g.drawImage(im, 0, 0, w, h); if (!TH.m) return; if (TH.dark) { op('saturation', '#808080'); op('difference', '#fff'); } else op('color-dodge', '#101010'); op('multiply', TH.m); op('screen', TH.k); g.globalCompositeOperation = 'source-over';
+  g.globalCompositeOperation = 'source-over'; g.drawImage(im, 0, 0, w, h); if (!TH.m) return; if (TH.dark) { op('saturation', '#808080'); op('difference', '#fff'); if (TH.deep) op('color-burn', '#ebebeb'); } else op('color-dodge', '#101010'); op('multiply', TH.m); op('screen', TH.k); g.globalCompositeOperation = 'source-over';
 }
 function setTheme(k) {
   try { localStorage.setItem('bk-tema', k || ''); } catch {}
@@ -74,7 +74,7 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 14;
+const VERSAO = 15;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
