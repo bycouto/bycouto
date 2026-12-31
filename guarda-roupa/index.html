@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meu guarda-roupa</title>
+<meta name="claude:search" content="Provador de roupas em 3D, no estilo criador de personagem de jogo de vida. A pessoa monta um avatar com corpo, rosto e cabelo próprios, cadastra suas roupas com cor, estampa ou foto, veste combinações e salva looks. Cenários de closet, praia ao pôr do sol e cidade neon, com painel branco e detalhes em coral. Também chamado de closet virtual ou dress-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="palco" aria-label="Avatar em 3D. Arraste para girar."></canvas>
+<header>
+  <h1>Meu guarda-roupa</h1>
+  <nav id="abas" role="tablist">
+    <button role="tab" data-aba="roupas">Roupas</button>
+    <button role="tab" data-aba="avatar">Avatar</button>
+    <button role="tab" data-aba="looks">Looks</button>
+  </nav>
+</header>
+<div id="palco-ctl">
+  <select id="cena" aria-label="Cenário"></select>
+  <select id="pose" aria-label="Pose"></select>
+</div>
+<div id="acoes">
+  <button id="desfazer" title="Desfazer">Desfazer</button>
+  <button id="surpresa">Surpreenda-me</button>
+  <button id="salvar" class="forte">Salvar look</button>
+</div>
+<aside id="painel" aria-label="Opções"></aside>
+<dialog id="editor"></dialog>
+<dialog id="caixa"></dialog>
+<p id="aviso" role="status"></p>
+<div id="carga"><div><strong>Abrindo o closet</strong><progress id="prog" max="1" value="0"></progress><span id="carga-txt">Carregando o avatar</span></div></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
