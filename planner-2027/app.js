@@ -30,7 +30,7 @@ const S = { cols: COLORS.slice(), tool: 'pen', touch: null, realPen: false, flat
   pen: { c: COLORS[0], w: 1, n: 'f' }, mark: { c: COLORS[5], w: 1 }, erase: { w: 1 }, text: { c: COLORS[0], w: 1, f: 'Architects Daughter' }, lasso: { c: COLORS[0] } };
 const isPhone = () => Math.min(innerWidth, innerHeight) < 560;
 /* Caneta comum (sem Bluetooth) chega como toque de dedo: enquanto nenhuma caneta "de verdade" aparecer, o toque escreve. */
-const touchWrites = () => S.touch ?? (isPhone() || !S.realPen);
+const touchWrites = () => !gate() && (S.touch ?? (isPhone() || !S.realPen));
 let barLate = false;   // a barra muda só no fim do traço, para nada andar debaixo da caneta
 const sawPen = e => { penSeen = true; lastPen = e.timeStamp; if (!S.realPen) { S.realPen = barLate = true; saveS(); } };
 const saveS = () => Store.put('settings', JSON.parse(JSON.stringify(S)));
@@ -74,7 +74,8 @@ function setTheme(k) {
 }
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
-const VERSAO = 22;
+const GATE = true;                                 // pedir conta para escrever
+const VERSAO = 23;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -252,7 +253,7 @@ for (const b of document.querySelectorAll('.zi')) { b.innerHTML = icon(ICONS.plu
 for (const b of document.querySelectorAll('.zt')) b.onclick = () => zoomTo(rest);
 
 /* ---------- histórico e páginas ---------- */
-function commit(next) { const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; if (S.wrote !== order[cur].id) { S.wrote = order[cur].id; saveS(); } persist();
+function commit(next) { if (gate()) return gateAsk(); const add = !editing && !sel && next.length === items.length + 1 && next[next.length - 1].k !== 'text' && next[next.length - 2] === items[items.length - 1] && !raf; undo.push(items); if (undo.length > 100) undo.shift(); redo = []; items = next; if (S.wrote !== order[cur].id) { S.wrote = order[cur].id; saveS(); } persist();
   if (add) { ictx.save(); ictx.beginPath(); ictx.rect(0, 0, W, H); ictx.clip(); draw(ictx, next[next.length - 1]); ictx.restore(); wipe(lctx); if (Z.on) { zClear(zl); draw(zi, next[next.length - 1]); } } else render();   // traço novo: não redesenha a página toda
   histBtns(); }
 const persist = () => Store.save(order[cur].id, items);
@@ -295,6 +296,7 @@ let nav = 0;
 const steps = new Map();
 async function go(i, k = 0) {
   if (i < 0 || i >= order.length) return;
+  if (i !== cur && peek(order[i].id)) { settle(view.x < (vw - W * view.s) / 2 ? 1 : 0); return gateAsk(); }
   commitText(); clearSel(); cancelStroke(); const my = ++nav; const o = order[i];
   const got = await Store.load(o.id); if (my !== nav) return;
   steps.set(order[cur].id, { items, undo, redo }); const h = steps.get(o.id), same = h && h.items === got;   // cada página lembra o que dá para desfazer
@@ -499,6 +501,7 @@ $('selEdit').onclick = () => { const it = sel?.[0]; if (it) openText(it); };
 
 /* ---------- texto ---------- */
 function openText(it, isNew) {
+  if (gate()) return gateAsk();
   clearSel(); const a = document.createElement('textarea'), g = document.createElement('button'); editing = { it, src: it, isNew, a, g }; a.value = it.v; a.setAttribute('aria-label', 'Texto'); a.spellcheck = false;
   g.id = 'grab'; g.innerHTML = icon(ICONS.move); g.setAttribute('aria-label', 'Arrastar o texto'); let d = null;
   for (const n of ['touchstart', 'mousedown']) g.addEventListener(n, e => e.preventDefault(), { passive: false });
@@ -672,11 +675,11 @@ stage.addEventListener('pointerdown', e => {
   const [x, y] = pt(e), base = { pt, s: view.s, id: e.pointerId, pen: e.pointerType === 'pen', mouse: e.pointerType === 'mouse', size: e.width, len: 0, lx: e.clientX, ly: e.clientY, sx: e.clientX, sy: e.clientY, t0: e.timeStamp, x, y, link: linkAt(x, y, (e.pointerType === 'touch' ? ['pen', 'mark', 'erase'].includes(S.tool) && touchWrites() ? 8 : 18 : order[cur].t === P.menu ? 10 : 0) / view.s), palm: e.pointerType === 'touch' && (e.width > 70 || e.timeStamp - lastPen < 500) };
   if (Z.on && zCorner(x, y)) { act = { ...base, t: 'size', ow: Z.w, oh: zh() }; return; }
   if (Z.on && zHit(x, y)) { act = { ...base, t: 'box', ox: Z.x, oy: Z.y }; return; }
-  if (sel?.box && holds()) { const h = grabPic(x, y), b = sel.box; if (h !== null) { act = { ...base, t: onePic() ? 'xf' : 'grp', h, before: items, orig: sel, one: sel[0], link: null, b0: b }; return; }
+  if (sel?.box && !gate() && holds()) { const h = grabPic(x, y), b = sel.box; if (h !== null) { act = { ...base, t: onePic() ? 'xf' : 'grp', h, before: items, orig: sel, one: sel[0], link: null, b0: b }; return; }
     if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) { act = { ...base, t: 'move', orig: sel }; return; } }
-  if (S.tool === 'text' && !hadText) { const f = topAt(x, y, 'text'); if (f) { sel = [f]; act = { ...base, t: 'move', orig: sel, pick: f }; return; } }
+  if (S.tool === 'text' && !hadText && !gate()) { const f = topAt(x, y, 'text'); if (f) { sel = [f]; act = { ...base, t: 'move', orig: sel, pick: f }; return; } }
   if (sel && S.tool === 'text') clearSel();
-  const writes = !Z.on && S.tool !== 'hand' && (e.pointerType !== 'touch' || touchWrites());
+  const writes = !Z.on && S.tool !== 'hand' && !gate() && (e.pointerType !== 'touch' || touchWrites());
   if (!writes) { act = { ...base, t: 'pan', v: { ...view }, noText: hadText }; return; }
   const o = S[S.tool];
   if (S.tool === 'pen' || S.tool === 'mark' || S.tool === 'erase') startInk(e, false, base.link);
@@ -822,6 +825,7 @@ function up(e) {
     if (atRest() && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) { if (step(dx < 0 ? 1 : -1, a.v.x) === false && halves()) glide(a.v.x); return; }
     if (atRest() && halves() && a.moved) slide(cur === 0 ? .5 : view.x < (vw - W * view.s) / 2 ? 1 : 0);
     if (tap && Z.on) { zMove(a.x - Z.w / 2, a.y - zh() / 2, true); return zShow(); }
+    if (gate() && S.tool !== 'hand' && atRest() && (tap || Math.hypot(dx, dy) > 6)) return gateAsk();
     if (tap && S.tool === 'text' && !a.noText) return tapText(a);
     if (!tap && a.moved && !penSeen && !hinted && atRest()) { hinted = true; toast('Para escrever com o dedo ou caneta comum, toque em ⋯', 4500); } return; }
   if (a.t === 'draw' && a.size !== undefined && !a.pen && !a.mouse && !a.moved && e.timeStamp - a.t0 > 700) return later();      // mão parada na tela não vira pontinho
@@ -876,14 +880,14 @@ $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = 
   await Store.pull('order').catch(() => {}); order = await dated(d.order); await saveOrder(); steps.clear(); cur = 0; items = []; await go(0); undo = []; redo = []; drawBar(); toast('Backup restaurado'); };
 /* ---------- conta: entrar com código por e-mail, sair, apagar ---------- */
 $('acct').hidden = !Conta.on();
-const contaStart = () => { if (Conta.on() && Conta.ready()) Store.join(Conta.cloud, () => order[cur]?.id).catch(() => {}); };
+const contaStart = () => { if (Conta.on() && Conta.ready()) seeEnd(), Store.join(Conta.cloud, () => order[cur]?.id).catch(() => {}); };
 const WHY = { offline: 'Sem conexão. Tente de novo.', over_email_send_rate_limit: 'Muitos pedidos agora. Espere um minuto e tente de novo.', over_request_rate_limit: 'Muitas tentativas. Espere um minuto.', otp_expired: 'Código errado ou vencido. Confira ou peça outro.', email_address_not_authorized: 'O envio de e-mails ainda não está liberado.', email_address_invalid: 'Confira o e-mail.', validation_failed: 'Confira o e-mail.', cpf: 'Confira o CPF.', nome: 'Escreva nome e sobrenome.', cupom: 'Esse cupom não vale ou já venceu.', ja_tem: 'Sua conta já tem o acesso deste ano.', mudou: 'O valor mudou. Confira e continue.', muitos: 'Muitas tentativas hoje. Tente de novo amanhã.', asaas: 'O pagamento não abriu. Tente de novo daqui a pouco.' };
 const contaSay = (t = '') => { $('ctMsg').textContent = t; }, contaStep = s => { for (const n of ['Mail', 'Code', 'Me', 'Pay', 'Link']) $('ct' + n).hidden = n !== s; contaSay(); };
 async function contaTry(b, f) { if (b.disabled) return; b.disabled = true; contaSay(); try { await f(); } catch (e) { contaSay(WHY[e.code] || 'Não deu certo. Tente de novo.'); } b.disabled = false; }
 let mailTo = '';
 $('acct').onclick = async () => { $('pop').hidden = true; const me = Conta.me(), d = $('conta'); contaStep(Conta.ready() ? 'Me' : 'Mail'); $('ctT').textContent = Conta.ready() ? 'Minha conta' : 'Entrar na conta'; d.showModal();
   if (!Conta.ready()) { $('ctE').value = me?.email || mailTo; $('ctE').readOnly = !!me?.email; if (me?.email) contaSay('Entre de novo com o mesmo e-mail para continuar.'); return; }
-  $('ctWho').textContent = me.email; $('ctPlan').textContent = ''; try { const a = await Conta.access(), t = new Date(a.trial_until), p = a.paid_until && new Date(a.paid_until), e = p > t ? p : t, D = e.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); $('ctPlan').textContent = e < Date.now() ? 'Acesso encerrado em ' + D : (e === p ? 'Acesso até ' : 'Teste grátis até ') + D; } catch {} saleAsk(); };
+  $('ctWho').textContent = me.email; $('ctPlan').textContent = ''; try { const a = await Conta.access(); keepEnd(a); const t = new Date(a.trial_until), p = a.paid_until && new Date(a.paid_until), e = p > t ? p : t, D = e.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); $('ctPlan').textContent = e < Date.now() ? 'Acesso encerrado em ' + D : (e === p ? 'Acesso até ' : 'Teste grátis até ') + D; } catch {} saleAsk(); };
 /* compra: o preço vem sempre do servidor; o app só mostra */
 let sale = null, payWait = false; const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 async function saleAsk() { $('ctBuy').hidden = true; try { sale = await Conta.sale({ ver: true }); } catch { return; } if (!sale.aberta || sale.tem) return; $('ctBuy').textContent = `Comprar o acesso ${sale.ano}`; $('ctBuy').hidden = false; }
@@ -897,7 +901,7 @@ $('ctPay').onsubmit = e => { e.preventDefault(); contaTry($('pyGo'), async () =>
   if (cupom.toUpperCase() !== (sale.cupom || '')) { sale = await Conta.sale({ ver: true, cupom }); saleShow(); return contaSay(cupom && !sale.cupom ? WHY.cupom : 'O valor mudou. Confira e continue.'); }
   try { const r = await Conta.sale({ forma: v === 'pix' ? 'pix' : 'cartao', parcelas: v === 'pix' ? 1 : +v, total: saleSum(), cupom, nome: $('pyName').value, cpf: $('pyCpf').value }); if (!/^https:\/\/([a-z0-9-]+\.)*asaas\.com\//.test(r.link || '')) throw { code: 'asaas' };
     $('pyLink').href = r.link; $('pyCpf').value = ''; contaStep('Link'); payWait = true; } catch (x) { if (x.code === 'mudou') { sale = await Conta.sale({ ver: true, cupom }); saleShow(); } throw x; } }); };
-async function paySee(quiet) { const a = await Conta.access(); if (!(a.paid_until && new Date(a.paid_until) > Date.now())) { if (!quiet) contaSay('O pagamento ainda não chegou. O Pix leva poucos minutos; o cartão pode demorar um pouco mais.'); return; } payWait = false; $('conta').close(); toast('Pagamento confirmado. O acesso está liberado!', 5000); contaStart(); }
+async function paySee(quiet) { const a = await Conta.access(); keepEnd(a); if (!(a.paid_until && new Date(a.paid_until) > Date.now())) { if (!quiet) contaSay('O pagamento ainda não chegou. O Pix leva poucos minutos; o cartão pode demorar um pouco mais.'); return; } payWait = false; $('conta').close(); toast('Pagamento confirmado. O acesso está liberado!', 5000); contaStart(); }
 $('pySee').onclick = () => contaTry($('pySee'), () => paySee());
 document.addEventListener('visibilitychange', () => { if (payWait && !document.hidden) for (const t of [800, 6000, 20000]) setTimeout(() => payWait && paySee(true).catch(() => {}), t); });
 $('ctMail').onsubmit = e => { e.preventDefault(); contaTry($('ctGo'), async () => { mailTo = $('ctE').value.trim().toLowerCase(); await Conta.code(mailTo); $('ctTo').textContent = 'Enviamos um código para ' + mailTo + '. Se não chegar, olhe o spam.'; $('ctC').value = ''; contaStep('Code'); $('ctC').focus(); }); };
@@ -907,6 +911,20 @@ $('ctOut').onclick = () => contaTry($('ctOut'), async () => { commitText(); cont
   $('conta').close(); if (!await ask('Sair da conta? Suas anotações ficam guardadas nela e saem deste aparelho.')) return; await Store.wipe(); await Conta.leave(); location.reload(); });
 $('ctDel').onclick = () => contaTry($('ctDel'), async () => { $('conta').close(); if (!await ask('Apagar a conta e tudo o que está na nuvem? Isso não tem volta. O que está neste aparelho continua aqui.')) return;
   try { await Conta.erase(); } catch (e) { $('conta').showModal(); throw e; } await Store.forget(); location.reload(); });
+/* ---------- quem pode escrever: sem conta, só folheia algumas páginas; com o prazo vencido, vê tudo e salva cópia, mas não escreve. Quem manda é o servidor; aqui é o aviso ---------- */
+const PEEK = 5, K_END = 'bk-acesso', K_SEEN = 'bk-vistas', lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+function gate() { if (!GATE || !Conta.on()) return ''; const me = Conta.me(); if (!me?.id) return 'visit'; const e = lsGet(K_END); return e?.id === me.id && e.end < Date.now() ? 'over' : ''; }
+function keepEnd(a) { const me = Conta.me(); if (a && me?.id) lsPut(K_END, { id: me.id, end: Math.max(new Date(a.trial_until), a.paid_until ? new Date(a.paid_until) : 0), paid: !!a.paid_until }); }
+const seeEnd = () => Conta.access().then(keepEnd).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Conta.on() && Conta.ready()) seeEnd(); });
+/* visita: true quando já folheou as páginas de amostra. Quem escreveu antes de existir conta continua vendo tudo o que é seu */
+function peek(id) { if (gate() !== 'visit' || S.wrote) return false; const v = lsGet(K_SEEN) || []; if (v.includes(id)) return false; if (v.length >= PEEK) return true; lsPut(K_SEEN, [...v, id]); return false; }
+let gateAt = 0;
+function gateAsk() { if ($('conta').open || Date.now() - gateAt < 400) return; const g = gate(); if (!g) return; closePops(); $('acct').onclick(); $('conta').addEventListener('close', () => { gateAt = Date.now(); }, { once: true });
+  if (g === 'visit') { $('ctT').textContent = 'Crie sua conta grátis'; contaSay('Para escrever e ver todas as páginas, entre com seu e-mail. Se você já tem conta, é o mesmo caminho.'); }
+  else contaSay(lsGet(K_END)?.paid ? 'Seu acesso terminou. Suas anotações continuam aqui para ver e salvar.' : 'Seus 7 dias grátis terminaram. Suas anotações continuam aqui para ver e salvar.'); }
+const SHUT = '#dup,#delp,#clear,#load,#undo,#redo,#pkDup,#pkMove,#pkClear,#pkDel,#pkBack,[data-tool=img],[data-tool=stick],[data-tool=zoom]';
+document.addEventListener('click', e => { const g = gate(); if (!g || !e.target.closest?.(SHUT + (g === 'visit' && !S.wrote ? ',#grid' : ''))) return; e.preventDefault(); e.stopImmediatePropagation(); gateAsk(); }, true);
 /* ---------- todas as páginas: ver, escolher várias, duplicar, mover, limpar, apagar ---------- */
 let picked = null, moving = false; const SECS = ['Início', ...MONTHS.map(m => m[0].toUpperCase() + m.slice(1)), 'Projetos', 'Metas e mais'], secOf = t => t < 4 ? 0 : t < 52 ? (t >> 2) : t < 72 ? 13 : 14;
 function drawGrid(at) {

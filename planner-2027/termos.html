@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Termos de Venda e Uso · BK Planner</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:17px/1.6 -apple-system,"Segoe UI",sans-serif;color:#2b2926;background:#faf8f4;max-width:680px;margin:0 auto;padding:32px 20px 60px}h1{font-weight:400;font-size:30px;line-height:1.2}h2{font-size:19px;margin:28px 0 4px}a{color:inherit}</style></head><body>
+<h1>Termos de Venda e Uso do BK Planner</h1><p>Atualizados em 31 de dezembro de 2026.</p>
+<h2>Quem vende</h2><p id="v">Os dados de quem vende aparecem aqui com internet. Contato: <a href="mailto:contato.bkplanner@gmail.com">contato.bkplanner@gmail.com</a>.</p>
+<h2>O que você compra</h2><p>O acesso ao BK Planner 2027, um planner digital para escrever no navegador do iPad, do celular ou do computador. O acesso vale para uma conta e termina em 31 de dezembro de 2027. É um acesso ao aplicativo: não inclui arquivo PDF nem produto físico.</p>
+<h2>Teste grátis</h2><p>Ao criar a conta você usa tudo por 7 dias, sem cartão. Se não comprar, nada é cobrado.</p>
+<h2>Preço e pagamento</h2><p>O preço total aparece no app antes de você confirmar. Dá para pagar por Pix ou cartão. No cartão em 2 vezes ou mais, a taxa do parcelamento é somada ao preço, e o total aparece antes da compra. Cupons valem pelo prazo anunciado e não se somam. O pagamento é processado pelo Asaas, e o acesso é liberado quando ele confirma. O Pix costuma levar poucos minutos.</p>
+<h2>Sem renovação automática</h2><p>O acesso não renova sozinho, e nada novo é cobrado no fim do ano. Um planner de outro ano é uma nova compra, se você quiser.</p>
+<h2>Desistência e devolução</h2><p>Você pode desistir em até 7 dias depois da compra, sem explicar o motivo, e recebe de volta tudo o que pagou. Escreva para <a href="mailto:contato.bkplanner@gmail.com">contato.bkplanner@gmail.com</a> com o e-mail da sua conta. No Pix, o valor volta para a conta que pagou. No cartão, o estorno aparece na fatura conforme o prazo do banco. Com a devolução, o acesso pago termina.</p>
+<h2>Quando o acesso termina</h2><p>Suas anotações não são apagadas por isso. Você continua podendo ver e salvar uma cópia do que escreveu, mas não escreve mais até comprar.</p>
+<h2>O que é preciso para usar</h2><p>Um aparelho com navegador atualizado (no iPad e no iPhone, iOS 15.6 ou mais novo) e internet para entrar na conta, comprar e guardar na nuvem. Depois de aberto, o planner também funciona sem internet. A escrita muda conforme o aparelho e a caneta: use o teste grátis para conferir no seu antes de comprar.</p>
+<h2>Uso permitido</h2><p>A compra é para uso pessoal. As páginas, os desenhos e o aplicativo são protegidos por direitos autorais: não é permitido copiar, revender ou distribuir as páginas, nem dividir a conta com outras pessoas. O que você escreve é seu.</p>
+<h2>Funcionamento e problemas</h2><p>Podemos corrigir e melhorar o aplicativo durante o ano. Se algo não funcionar, escreva para o contato acima. Salve uma cópia de vez em quando, no menu “…”, em Salvar backup. Nada nestes termos reduz os direitos que o Código de Defesa do Consumidor garante a você.</p>
+<h2>Seus dados</h2><p>Veja a <a href="privacidade.html">Política de Privacidade</a>.</p>
+<script>
+fetch('https://mfcftauwwrksczahhwpr.supabase.co/functions/v1/vendedor').then(r => r.json()).then(d => { if (!d.nome || !d.cpf) return; const p = document.getElementById('v'), a = p.querySelector('a'); p.textContent = d.nome + ', CPF ' + d.cpf + (d.endereco ? '. ' + d.endereco : '') + '. Contato: '; p.append(a, '.'); }).catch(() => {});
+</script></body></html>
