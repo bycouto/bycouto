@@ -1,14 +1,14 @@
 # Meu guarda-roupa
 
-Provador 3D: um avatar com o seu corpo, rosto e cabelo veste as suas roupas. Abra `index.html` por um servidor local (`python3 -m http.server`).
+Jogo de vestir uma boneca de papel ilustrada com as próprias roupas, dentro de uma janela de programa de pintura cor-de-rosa. Tudo em SVG e módulos JavaScript, sem dependências e sem etapa de build.
 
-- `js/corpo.js`, `avatar.js`, `cachos.js`: corpo, medidas em cm, pele, cabelo e poses
-- `js/roupas.js`: cortes, estampas e tecidos, gerados por código
-- `js/dados.js`: peças de exemplo e gravação; `js/app.js`: telas
-- `tools/bake.py`: gera a pasta `data/` a partir dos arquivos do MakeHuman
+- `js/boneca.js`: corpo, rosto, cabelos e poses, calculados a partir das medidas e dos ajustes.
+- `js/pecas.js`: tipos de peça, estampas, tecidos e o desenho de cada roupa sobre o corpo; `encaixe` posiciona as fotos recortadas.
+- `js/cena.js`: junta boneca e roupas em camadas; miniaturas.
+- `js/recorte.js`: tira o fundo da foto no próprio navegador, com varinha, borracha, restaurar e contorno.
+- `js/dados.js`: peças de exemplo, rostos prontos e gravação (banco do artefato; fora dele, `localStorage`).
+- `js/app.js`: interface.
 
-## Origem dos materiais
+Para abrir: `python3 -m http.server` nesta pasta. Fora do Claude, os dados ficam só no navegador e os recursos que usam o Claude somem.
 
-- Corpo, formatos e esqueleto: MakeHuman / MPFB2, CC0, via pacote `anny` (PyPI).
-- Cabelos prontos, sobrancelhas, cílios, olhos e dois calçados: itens de sistema do MakeHuman, via pacote npm `makehuman-data` 0.0.2. A comunidade MakeHuman os publica como CC0, mas o texto desse pacote antigo cita AGPL. Confirme antes de uso comercial.
-- three.js 0.167.1: MIT (`vendor/three-LICENSE.txt`).
+`antigo-3d/` guarda a primeira versão, com avatar 3D. As licenças em `antigo-3d/vendor` e `antigo-3d/data` valem só para ela.

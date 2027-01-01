@@ -3,36 +3,24 @@
 <head>
 <meta charset="utf-8">
 <title>Meu guarda-roupa</title>
-<meta name="claude:search" content="Provador de roupas em 3D, no estilo criador de personagem de jogo de vida. A pessoa monta um avatar com corpo, rosto e cabelo próprios, cadastra suas roupas com cor, estampa ou foto, veste combinações e salva looks. Cenários de closet, praia ao pôr do sol e cidade neon, com painel branco e detalhes em coral. Também chamado de closet virtual ou dress-up.">
+<meta name="claude:search" content="Jogo de vestir boneca de papel com as roupas da própria pessoa, dentro de uma janela de programa de pintura cor-de-rosa dos anos 2000. Uma boneca ilustrada de olhos grandes veste peças recortadas de fotos ou desenhadas, com balde de tinta, borracha e paleta de cores. Guarda looks e sorteia combinações. Também chamado de closet virtual ou dress-up.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ranchers&family=Varela+Round&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<canvas id="palco" aria-label="Avatar em 3D. Arraste para girar."></canvas>
-<header>
-  <h1>Meu guarda-roupa</h1>
-  <nav id="abas" role="tablist">
-    <button role="tab" data-aba="roupas">Roupas</button>
-    <button role="tab" data-aba="avatar">Avatar</button>
-    <button role="tab" data-aba="looks">Looks</button>
-  </nav>
-</header>
-<div id="palco-ctl">
-  <select id="cena" aria-label="Cenário"></select>
-  <select id="pose" aria-label="Pose"></select>
-</div>
-<div id="acoes">
-  <button id="desfazer" title="Desfazer">Desfazer</button>
-  <button id="surpresa">Surpreenda-me</button>
-  <button id="salvar" class="forte">Salvar look</button>
-</div>
-<aside id="painel" aria-label="Opções"></aside>
+<main id="janela">
+  <header id="titulo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21l1-8h12l1 8z" fill="#f7a8c4" stroke="#3a1f2b"/><path d="M8 13L5 3M12 13V2M16 13l3-10" stroke="#3a1f2b" stroke-width="3.6" stroke-linecap="round"/><path d="M8 13L5 3" stroke="#ffd84a" stroke-width="2" stroke-linecap="round"/><path d="M12 13V2" stroke="#6fc3df" stroke-width="2" stroke-linecap="round"/><path d="M16 13l3-10" stroke="#e0407a" stroke-width="2" stroke-linecap="round"/></svg><h1>Meu guarda-roupa</h1><span class="bts" aria-hidden="true"><i></i><i></i><i></i></span></header>
+  <nav id="menu" aria-label="Menu"><div role="tablist"><button role="tab" data-aba="roupas">Roupas</button><button role="tab" data-aba="boneca">Boneca</button><button role="tab" data-aba="looks">Looks</button><button role="tab" data-aba="fundo">Cenário</button></div></nav>
+  <div id="caixa-ferr" role="toolbar" aria-label="Ferramentas"></div>
+  <section id="tela" aria-label="Sua boneca"><div id="bg"></div><svg id="boneca" viewBox="-260 -30 520 1330" role="img" aria-label="Boneca vestida"></svg><div id="usando" aria-label="Peças do look"></div></section>
+  <div id="paleta"><label id="atual" title="Escolher outra cor"><input type="color" id="cor" value="#f0609a" aria-label="Cor do balde"></label><div id="cores"></div></div>
+  <aside id="painel"></aside>
+  <footer id="status" role="status">Abrindo o armário...</footer>
+</main>
 <dialog id="editor"></dialog>
 <dialog id="caixa"></dialog>
-<p id="aviso" role="status"></p>
-<div id="carga"><div><strong>Abrindo o closet</strong><progress id="prog" max="1" value="0"></progress><span id="carga-txt">Carregando o avatar</span></div></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
