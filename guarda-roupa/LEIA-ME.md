@@ -7,7 +7,7 @@ Jogo de vestir uma boneca de papel ilustrada com as próprias roupas, dentro de 
 - `js/cena.js`: junta boneca e roupas em camadas; miniaturas.
 - `js/recorte.js`: tira o fundo da foto no próprio navegador, com varinha, borracha, restaurar e contorno.
 - `js/dados.js`: peças de exemplo (somem quando há dez ou mais peças próprias), rostos prontos e gravação (banco do artefato; fora dele, `localStorage`).
-- `js/app.js`: interface.
+- `js/app.js`: interface e sorteio de looks (aba Aleatório: cores que combinam ou sem regras, segurar peças, trocar uma só).
 
 Para abrir: `python3 -m http.server` nesta pasta. Fora do Claude, os dados ficam só no navegador e os recursos que usam o Claude somem.
 

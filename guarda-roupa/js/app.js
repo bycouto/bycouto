@@ -7,7 +7,7 @@ import { EXEMPLOS, LOOK0, ROSTOS, PADRAO, migrar, Banco } from './dados.js';
 const $ = s => document.querySelector(s), esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), HEX = /^#[0-9a-f]{6}$/i;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6), lista = (o, v, d) => Object.hasOwn(o, v ?? '') ? v : d;
 const banco = new Banco(); let claudeIA = null, vendoFotos = false, pecas = [], looks = [], passado = [], ed = null, rec = null, zoom = false;
-const E = { aba: 'roupas', grupo: 'cima', sec: 'inicio', ferr: 'mao', cor: '#f0609a', look: [...LOOK0], avatar: { ...PADRAO }, cena: 'estrela', pose: 'natural', ocultos: [] };
+const E = { aba: 'roupas', grupo: 'cima', sec: 'inicio', ferr: 'mao', cor: '#f0609a', look: [...LOOK0], avatar: { ...PADRAO }, cena: 'estrela', pose: 'natural', ocultos: [], sorte: { modo: 'combina', parte: 'tanto', sobre: 'vezes', extra: 'vezes' } };
 
 // ---------- ferramentas
 const ic = d => `<svg viewBox="0 0 28 28" fill="none" stroke="#3a1f2b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
@@ -18,7 +18,7 @@ const FERR = {
   lapis: ['Lápis', 'Toque em uma peça para editar.', '<path d="M4 24l2-7L19 4l5 5-13 13z" fill="#f7a8c4"/><path d="M16 7l5 5M6 17l5 5"/>'],
 };
 const ACAO = {
-  lupa: ['Ver o rosto de perto', '<circle cx="12" cy="12" r="8" fill="#d8f0f8"/><path d="M18 18l7 7" stroke-width="3.4"/>'], surpresa: ['Surpreenda-me: sortear um look', '<path d="M14 2l3.4 8 8.6.7-6.600 5.600 2.100 8.500L14 20.300 6.500 24.800l2.100-8.500L2 10.700 10.600 10z" fill="#ffd84a"/>'],
+  lupa: ['Ver o rosto de perto', '<circle cx="12" cy="12" r="8" fill="#d8f0f8"/><path d="M18 18l7 7" stroke-width="3.4"/>'], surpresa: ['Sortear um look aleatório', '<path d="M14 2l3.4 8 8.6.7-6.600 5.600 2.100 8.500L14 20.300 6.500 24.800l2.100-8.500L2 10.700 10.600 10z" fill="#ffd84a"/>'],
   desfazer: ['Desfazer', '<path d="M5 11h12q7 0 7 6t-7 6h-5" stroke-width="2.6"/><path d="M10 5l-6 6 6 6" stroke-width="2.600"/>'], salvar: ['Salvar look', '<path d="M4 4h17l3 3v17H4z" fill="#f0609a"/><path d="M9 4v7h10V4M8 24v-8h12v8" fill="#fff"/>'],
 };
 const dica = t => { $('#status').textContent = t; };
@@ -36,11 +36,11 @@ function limpar(p) {
 function limparAv(a) { const n = migrar(a); for (const k of ['pele', 'corCabelo', 'pontas', 'olhos', 'batom', 'sombra']) if (!HEX.test(n[k])) n[k] = PADRAO[k]; n.cabelo = qualCabelo(n.cabelo); for (const k in n) if (!['pele', 'corCabelo', 'pontas', 'olhos', 'batom', 'sombra', 'cabelo', 'rosto', 'medido'].includes(k) && !Number.isFinite(n[k])) delete n[k]; return n; }
 const peca = id => pecas.find(p => p.id === id), vestidas = () => E.look.map(peca).filter(Boolean);
 function lerTudo(m) {
-  const p = m.perfil; if (p) { if (Array.isArray(p.look)) E.look = p.look; E.avatar = limparAv(p.avatar); if (POSES[p.pose]) E.pose = p.pose; if (FUNDOS[p.cena]) E.cena = p.cena; if (Array.isArray(p.ocultos)) E.ocultos = p.ocultos; if (p.avatar?.v !== 2 && E.look.join() === 'ex15,ex23,ex29') E.look = [...LOOK0]; }
+  const p = m.perfil; if (p) { if (Array.isArray(p.look)) E.look = p.look; E.avatar = limparAv(p.avatar); if (POSES[p.pose]) E.pose = p.pose; if (FUNDOS[p.cena]) E.cena = p.cena; if (Array.isArray(p.ocultos)) E.ocultos = p.ocultos; for (const k in SORTE) if (Object.hasOwn(SORTE[k], String(p.sorte?.[k]))) E.sorte[k] = p.sorte[k]; if (p.avatar?.v !== 2 && E.look.join() === 'ex15,ex23,ex29') E.look = [...LOOK0]; }
   const minhas = Object.entries(m).filter(([k]) => k.startsWith('p_')).map(([, v]) => limpar(v)).filter(Boolean), ids = new Set(minhas.map(q => q.id)); pecas = [...minhas.sort((a, b) => (b.em || 0) - (a.em || 0)), ...(minhas.length > 9 ? [] : EXEMPLOS.filter(q => !ids.has(q.id) && !E.ocultos.includes(q.id)))]; E.look = E.look.filter(peca);
   looks = Object.entries(m).filter(([k, v]) => k.startsWith('l_') && Array.isArray(v?.ids)).map(([, v]) => ({ id: String(v.id).replace(/[^\w-]/g, ''), nome: String(v.nome).slice(0, 30), ids: v.ids.map(String), em: +v.em || 0 })).sort((a, b) => b.em - a.em);
 }
-const perfil = () => banco.por('perfil', { look: E.look, avatar: E.avatar, cena: E.cena, pose: E.pose, ocultos: E.ocultos });
+const perfil = () => banco.por('perfil', { look: E.look, avatar: E.avatar, cena: E.cena, pose: E.pose, ocultos: E.ocultos, sorte: E.sorte });
 function marcar() { passado.push(JSON.stringify([E.look, E.avatar, pecas])); if (passado.length > 30) passado.shift(); }
 const tirarPeca = p => { pecas = pecas.filter(q => q.id !== p.id); E.look = E.look.filter(i => i !== p.id); if (EXEMPLOS.some(x => x.id === p.id) && !E.ocultos.includes(p.id)) E.ocultos.push(p.id); if (p.em) banco.tirar('p_' + p.id); };
 function gravarPeca(p) { const q = limpar({ ...p, em: p.em || Date.now() }), i = pecas.findIndex(x => x.id === q.id); if (i < 0) pecas.unshift(q); else pecas[i] = q; banco.por('p_' + q.id, q); return q; }
@@ -77,7 +77,7 @@ function pintar(topo) {
   document.querySelectorAll('#menu button').forEach(b => b.setAttribute('aria-selected', b.dataset.aba === E.aba)); $('#bg').innerHTML = fundoSvg(E.cena); $('#tela').classList.toggle('mover', E.ferr === 'mao');
   $('#caixa-ferr').innerHTML = Object.entries(FERR).map(([k, [n, , d]]) => `<button data-ferr="${k}" aria-pressed="${k === E.ferr}" aria-label="${n}" title="${n}">${ic(d)}</button>`).join('') + Object.entries(ACAO).map(([k, [n, d]]) => `<button data-acao="${k}" aria-label="${n}" title="${n}" ${k === 'lupa' ? `aria-pressed="${zoom}"` : ''} ${k === 'desfazer' && !passado.length ? 'disabled' : ''}>${ic(d)}</button>`).join('');
   $('#cor').value = E.cor; $('#cores').innerHTML = PALETA.map(c => `<button data-tinta="${c}" style="background:${c}" aria-label="Tinta ${c}" aria-pressed="${c === E.cor}"></button>`).join('');
-  const P = $('#painel'), y = P.scrollTop; P.innerHTML = { roupas: telaRoupas, boneca: telaBoneca, looks: telaLooks, fundo: telaFundo }[E.aba](); P.scrollTop = topo ? 0 : y; enquadrar(P);
+  const P = $('#painel'), y = P.scrollTop; P.innerHTML = { roupas: telaRoupas, boneca: telaBoneca, looks: telaLooks, sorte: telaSorte, fundo: telaFundo }[E.aba](); P.scrollTop = topo ? 0 : y; enquadrar(P);
 }
 function telaRoupas() {
   const L = pecas.filter(p => TIPOS[p.tipo].g === E.grupo);
@@ -100,10 +100,36 @@ const telaFundo = () => `<h2>Cenário</h2><div class="looks">${Object.entries(FU
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); function hsl(h) { const [r, g, b] = rgb(h).map(v => v / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; let q = 0; if (d) q = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [q * 60, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; }
 const neutra = c => { const [h, s, l] = hsl(c); return s < .2 || l < .16 || l > .9 || (h > 15 && h < 50 && s < .5); };
 function nota(v) { const viv = v.filter(p => !neutra(p.cor)), est = v.filter(p => p.estampa && p.estampa !== 'liso'); let n = -Math.max(0, est.length - 1) * 3 - Math.max(0, viv.length - 2) * 1.5; for (let i = 0; i < viv.length; i++) for (let j = i + 1; j < viv.length; j++) { let d = Math.abs(hsl(viv[i].cor)[0] - hsl(viv[j].cor)[0]); d = Math.min(d, 360 - d); n += d < 35 ? 1 : d > 150 ? .8 : d > 60 && d < 110 ? -.8 : 0; } return n + Math.random() * 1.6; }
+const SORTE = { modo: { combina: 'Combinando', livre: 'Sem regras' }, parte: { tanto: 'Tanto faz', duas: 'Duas peças', vestido: 'Vestido' }, sobre: { vezes: 'Às vezes', sim: 'Sempre', nao: 'Nunca' }, extra: { vezes: 'Às vezes', sim: 'Sempre', nao: 'Nunca' } };
+const um = a => a[Math.random() * a.length | 0], doGrupo = k => pecas.filter(p => TIPOS[p.tipo].g === k), CALCA = ['skinny', 'reta', 'larga', 'flare', 'legging', 'capri'];
+let presas = new Set(), recentes = [];
+/** cores que combinam pesam no modo "combinando"; peça que acabou de sair vai para o fim da fila */
+const peso = (l, livre) => (livre ? Math.random() * 3 : nota(l)) - l.filter(p => recentes.includes(p.id) && !presas.has(p.id)).length * .8;
+const escondeMeia = l => l.some(p => p.tipo === 'meia') && l.some(p => CALCA.includes(p.tipo));
 function surpresa() {
-  const g = k => pecas.filter(p => TIPOS[p.tipo].g === k), um = a => a[Math.random() * a.length | 0], T = [], at = [...E.look].sort().join();
-  for (let i = 0; i < 60; i++) { let l = []; if (g('inteiro').length && (Math.random() < .25 || !g('cima').length || !g('baixo').length)) l.push(um(g('inteiro'))); else l.push(um(g('cima')), um(g('baixo'))); l.push(um(g('pes'))); if (Math.random() < .25) l.push(um(g('sobre'))); for (let k = 0; k < 2; k++) if (Math.random() < .6) l.push(um(g('extra'))); l = l.filter(Boolean); l = l.filter((p, i) => !l.slice(0, i).some(q => conflito(p, q))); if (l.length && l.map(p => p.id).sort().join() !== at) T.push([nota(l), l.map(p => p.id)]); }
-  if (!T.length) return avisar('Cadastre algumas peças primeiro.'); marcar(); E.look = T.sort((a, b) => b[0] - a[0])[0][1]; mudou(); avisar('Look sorteado. Toque na estrela de novo para outro.');
+  const o = E.sorte, livre = o.modo === 'livre', fica = vestidas().filter(p => presas.has(p.id)), tem = k => fica.some(p => TIPOS[p.tipo].g === k), at = [...E.look].sort().join(), T = [];
+  const quer = (v, chance) => v === 'sim' || (v === 'vezes' && Math.random() < chance), saias = doGrupo('inteiro').length, dupla = doGrupo('cima').length && doGrupo('baixo').length;
+  for (let i = 0; i < 80; i++) {
+    const l = [...fica], por = k => { const p = um(doGrupo(k).filter(q => !l.some(x => conflito(x, q)))); if (p) l.push(p); };
+    if (!tem('inteiro')) { if (!tem('cima') && !tem('baixo') && saias && (o.parte === 'vestido' || !dupla || (o.parte === 'tanto' && Math.random() < .2))) por('inteiro'); else { por('cima'); por('baixo'); } }
+    por('pes'); if (!tem('sobre') && quer(o.sobre, .3)) por('sobre');
+    if (o.extra !== 'nao') for (let k = tem('extra') ? 1 : 0; k < 2; k++) if ((o.extra === 'sim' && !k) || Math.random() < .5) por('extra');
+    if (l.length && !escondeMeia(l) && l.map(p => p.id).sort().join() !== at) T.push([peso(l, livre), l.map(p => p.id)]);
+  }
+  if (!T.length) return avisar(pecas.length ? 'Solte alguma peça para eu poder trocar.' : 'Cadastre algumas peças primeiro.');
+  T.sort((a, b) => b[0] - a[0]); vestirSorteio(um(T.slice(0, 6))[1]); avisar('Look sorteado. Toque de novo para outro.');
+}
+function vestirSorteio(ids) { marcar(); recentes = [...new Set([...ids, ...recentes])].slice(0, 24); E.look = ids; mudou(); }
+/** troca só uma peça e deixa o resto do look como está */
+function trocarUma(id) {
+  const p = peca(id), resto = vestidas().filter(q => q.id !== id), g = TIPOS[p.tipo].g, L = doGrupo(g).filter(q => q.id !== id && !resto.some(x => conflito(x, q)) && !escondeMeia([...resto, q]));
+  if (!L.length) return avisar('Não há outra peça para pôr no lugar desta.');
+  const o = Array.from({ length: 12 }, () => um(L)).map(q => [peso([...resto, q], E.sorte.modo === 'livre'), q]).sort((a, b) => b[0] - a[0]), q = um(o.slice(0, 4))[1];
+  presas.delete(id); vestirSorteio(vestidas().map(x => x.id === id ? q.id : x.id)); avisar(`Entrou: ${q.nome}.`);
+}
+function telaSorte() {
+  const L = vestidas(), op = (k, n) => `<h3>${n}</h3><div class="op" role="group" aria-label="${n}">${chip(`data-sorte-${k}`, SORTE[k], E.sorte[k])}</div>`;
+  return `<button class="forte largo sortear" data-acao="surpresa">Sortear look</button>${L.length ? `<h2>Gostou de alguma peça?</h2><p class="nota">Toque para segurar. Ela fica no próximo sorteio e o resto muda.</p><div class="grade">${L.map(p => { const s = presas.has(p.id); return `<div class="peca" data-on="${+s}"><button data-prender="${p.id}" aria-pressed="${s}">${soPeca(p, 's' + p.id)}<span>${s ? 'Segura: ' : ''}${esc(p.nome)}</span></button><button class="ed" data-trocar="${p.id}" aria-label="Trocar só ${esc(p.nome)}">Trocar</button></div>`; }).join('')}</div><button class="claro largo" data-acao="salvar" style="margin-top:10px">Salvar este look</button>` : ''}${op('modo', 'Cores')}${op('parte', 'Roupa')}${op('sobre', 'Casaco')}${op('extra', 'Acessórios')}`;
 }
 
 // ---------- editor
@@ -174,6 +200,8 @@ document.addEventListener('click', e => {
   else if ('limpar' in d) caixa('Tirar os exemplos?', '<p>Ficam só as peças que você cadastrou ou editou.</p>', 'Tirar', () => { marcar(); E.ocultos = EXEMPLOS.map(p => p.id); pecas = pecas.filter(p => p.em); E.look = E.look.filter(peca); mudou(); });
   else if (d.sec) { E.sec = d.sec; zoom = !['inicio', 'corpo'].includes(d.sec); desenhar(); pintar(true); } else if (d.base) { const c = { v: 2 }; for (const k of ['altura', 'busto', 'cintura', 'quadril']) if (E.avatar[k]) c[k] = E.avatar[k]; marcar(); E.avatar = { ...PADRAO, ...ROSTOS[d.base], ...c }; mudou(); } else if (d.pose) { E.pose = d.pose; mudou(); } else if (d.cena) { E.cena = d.cena; perfil(); pintar(); }
   else if ('forma' in d) mudarAv({ rosto: d.forma }); else if (d.cabelo) mudarAv({ cabelo: d.cabelo }); else if (d.sob) mudarAv({ sobrancelha: +d.sob }); else if (d.cor) mudarAv({ [d.cor]: d.v, ...(d.cor === 'batom' ? { fBatom: Math.max(.7, E.avatar.fBatom || 0) } : {}) });
+  else if (d.prender) { presas.has(d.prender) ? presas.delete(d.prender) : presas.add(d.prender); pintar(); } else if (d.trocar) trocarUma(d.trocar);
+  else if (Object.keys(SORTE).some(k => { const v = b.getAttribute('data-sorte-' + k); if (v) E.sorte = { ...E.sorte, [k]: v }; return v; })) { perfil(); pintar(); }
   else if (d.usar) { marcar(); E.look = looks.find(l => l.id === d.usar).ids.filter(peca); mudou(); } else if (d.apagar) { const l = looks.find(x => x.id === d.apagar); caixa('Apagar este look?', `<p>As peças de ${esc(l.nome)} continuam no guarda-roupa.</p>`, 'Apagar', () => { looks = looks.filter(x => x !== l); banco.tirar('l_' + l.id); pintar(); }); }
   else if (b.id === 'e-cancelar') fecharEd(); else if (b.id === 'e-salvar') guardar(); else if (b.id === 'ident') identificar(); else if (b.id === 'r-volta') { rec.volta(); atualizaRec(); } else if (d.modo) { modo = d.modo; desenharEd(); } else if (d.usa) { ed.usaFoto = d.usa === '1'; desenharEd(); }
   else if (b.id === 'e-tirar') { const p = peca(ed.id); fecharEd(); caixa('Tirar do guarda-roupa?', `<p>${esc(p.nome)} sai do armário e dos looks salvos.</p>`, 'Tirar', () => { marcar(); tirarPeca(p); mudou(); }); }

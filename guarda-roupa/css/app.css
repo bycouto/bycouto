@@ -66,3 +66,5 @@ dialog footer{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;bo
 #painel{border-left:0;border-top:2px solid var(--l);padding:10px 12px 20px}#boneca{left:84px;width:calc(100% - 84px)}
 .corpo{grid-template-columns:1fr}.grade{grid-template-columns:repeat(4,minmax(0,1fr))}.looks{grid-template-columns:repeat(3,1fr)}.look svg{height:150px}}
 @media(max-width:430px){.grade{grid-template-columns:repeat(3,minmax(0,1fr))}.looks{grid-template-columns:1fr 1fr}}
+.sortear{position:sticky;top:0;z-index:1;min-height:50px;font-size:17px;margin-bottom:12px}.peca .ed[data-trocar]{min-height:44px}
+@media(max-width:430px){#menu button{font-size:14px;padding:0 2px}}
