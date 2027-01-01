@@ -2,8 +2,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 const H = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json' };
 const say = (s: number, b: unknown) => new Response(JSON.stringify(b), { status: s, headers: H });
-const MAX = 6, FIXO = 0.49, taxa = () => Date.now() < Date.parse('2027-03-31T03:00:00Z') ? 0.0249 : 0.0349;   // cartão em 2 a 6 vezes no Asaas (com desconto até 31/03/2027): quem parcela paga a taxa
-const total = (v: number, n: number) => n < 2 ? v : Math.ceil((v + FIXO) / (1 - taxa()) * 100) / 100;
+const MAX = 6;   // até 6 vezes sem juros: o total é o mesmo em qualquer forma, e a taxa do Asaas é de quem vende
 function cpfOk(c: string) {
   if (!/^\d{11}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
   for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += +c[i] * (n + 1 - i); if ((s * 10) % 11 % 10 !== +c[n]) return false; }
@@ -27,14 +26,14 @@ Deno.serve(async (req: Request) => {
   if (v.error) return say(500, { code: 'banco' });
   const s = v.data, valor = Number(s.valor);
   if (!s.aberta || !KEY()) return say(200, { aberta: false });
-  if (b.ver) return say(200, { aberta: true, tem: s.tem, ano: s.ano, cheio: Number(s.cheio), valor, cupom: s.cupom, parcelas: Array.from({ length: MAX }, (_, i) => ({ n: i + 1, total: total(valor, i + 1) })) });
+  if (b.ver) return say(200, { aberta: true, tem: s.tem, ano: s.ano, cheio: Number(s.cheio), valor, cupom: s.cupom, parcelas: Array.from({ length: MAX }, (_, i) => ({ n: i + 1, total: valor })) });
   if (s.tem) return say(409, { code: 'ja_tem' });
   if (b.cupom && !s.cupom) return say(400, { code: 'cupom' });
   const forma = b.forma === 'cartao' ? 'cartao' : 'pix', n = forma === 'pix' ? 1 : Number(b.parcelas), nome = String(b.nome || '').trim().slice(0, 100), cpf = String(b.cpf || '').replace(/\D/g, '');
   if (!Number.isInteger(n) || n < 1 || n > MAX) return say(400, { code: 'parcelas' });
   if (!/\S+\s+\S+/.test(nome)) return say(400, { code: 'nome' });
   if (!cpfOk(cpf)) return say(400, { code: 'cpf' });
-  const t = total(valor, n);
+  const t = valor;
   if (Number(b.total) !== t) return say(409, { code: 'mudou' });      // só cobra o valor que a pessoa viu
   try {
     if (!s.aviso_id) {

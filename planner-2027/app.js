@@ -76,7 +76,7 @@ function setTheme(k) {
 for (const k in THEMES) { const b = document.createElement('button'), t = THEMES[k]; b.dataset.k = k; b.innerHTML = `<i style="background:${t.page};color:${t.v[3]}">a</i>${t.n}`; b.onclick = () => { S.theme = k; saveS(); setTheme(k); render(); drawBar(); }; $('themes').append(b); }
 /* ---------- abertura: a capa aparece por um instante e dá lugar à última página escrita. Um toque pula ---------- */
 const GATE = true;                                 // pedir conta para escrever e para ver mais que a amostra
-const VERSAO = 27;
+const VERSAO = 28;
 let BACK = false; try { BACK = !!sessionStorage.getItem('bk-volta'); sessionStorage.removeItem('bk-volta'); } catch {}   // voltou de uma atualização: sem abertura, na mesma página
 const OPENING = BACK ? 0 : 1400; window.bkBack = BACK;
 { let k = ''; try { k = localStorage.getItem('bk-tema'); } catch {} setTheme(k);
@@ -911,8 +911,10 @@ $('acct').onclick = async () => { $('pop').hidden = true; if (OLDUI && !Conta.re
 /* compra: o preço vem sempre do servidor; o app só mostra */
 let sale = null, payWait = false; const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 async function saleAsk() { $('ctBuy').hidden = true; try { sale = await Conta.sale({ ver: true }); } catch { return; } if (!sale.aberta || sale.tem) return; $('ctBuy').textContent = `Comprar o acesso ${sale.ano}`; $('ctBuy').hidden = false; }
-function saleShow() { const v = $('pyForm').value || 'pix'; $('pyForm').innerHTML = `<option value="pix">Pix: ${brl(sale.valor)}</option>` + sale.parcelas.map(p => `<option value="${p.n}">Cartão ${p.n === 1 ? 'à vista: ' + brl(p.total) : `em ${p.n}x: total ${brl(p.total)}`}</option>`).join(''); $('pyForm').value = v; saleSum(); }
-function saleSum() { const v = $('pyForm').value, p = sale.parcelas[v === 'pix' ? 0 : v - 1]; $('pySum').innerHTML = `<b>Total: ${brl(p.total)}</b>${p.n > 1 ? ` em ${p.n}x de cerca de ${brl(p.total / p.n)}, com a taxa do parcelamento (${brl(p.total - sale.valor)})` : ''}<br>Acesso até 31 de dezembro de ${sale.ano}. Não renova sozinho.`; return p.total; }
+/* centavos que não dividem certo ficam numa das parcelas: aí a conta é aproximada */
+const each = p => { const c = Math.round(p.total * 100); return ` de ${c % p.n ? 'cerca de ' : ''}${brl(Math.round(c / p.n) / 100)}${p.total > sale.valor ? '' : ' sem juros'}`; };
+function saleShow() { const v = $('pyForm').value || 'pix'; $('pyForm').innerHTML = `<option value="pix">Pix: ${brl(sale.valor)}</option>` + sale.parcelas.map(p => `<option value="${p.n}">Cartão ${p.n === 1 ? 'à vista: ' + brl(p.total) : `em ${p.n}x${each(p)}`}</option>`).join(''); $('pyForm').value = v; saleSum(); }
+function saleSum() { const v = $('pyForm').value, p = sale.parcelas[v === 'pix' ? 0 : v - 1]; $('pySum').innerHTML = `<b>Total: ${brl(p.total)}</b>${p.n > 1 ? ` em ${p.n}x${each(p)}` : ''}<br>Acesso até 31 de dezembro de ${sale.ano}. Não renova sozinho.`; return p.total; }
 $('ctBuy').onclick = () => { contaStep('Pay'); $('ctT').textContent = 'Comprar o acesso ' + sale.ano; $('pyCup').value = sale.cupom || ''; saleShow(); };
 $('pyForm').onchange = saleSum;
 $('pyUse').onclick = () => contaTry($('pyUse'), async () => { const c = $('pyCup').value.trim(); sale = await Conta.sale({ ver: true, cupom: c }); saleShow(); contaSay(c && !sale.cupom ? WHY.cupom : sale.cupom ? 'Cupom aplicado.' : ''); });
