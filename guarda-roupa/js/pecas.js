@@ -7,7 +7,7 @@ export const TIPOS = {
   vestidojusto: ['Vestido justo', 'inteiro'], vestidoevase: ['Vestido evasê', 'inteiro'], vestidorodado: ['Vestido rodado', 'inteiro'], macacao: ['Macacão', 'inteiro'],
   jaqueta: ['Jaqueta', 'sobre'], blazer: ['Blazer', 'sobre'], cardigan: ['Cardigã', 'sobre'], casaco: ['Casaco longo', 'sobre'], colete: ['Colete', 'sobre'],
   tenis: ['Tênis casual', 'pes'], canoalto: ['Tênis cano alto', 'pes'], corrida: ['Tênis de corrida', 'pes'], social: ['Sapato social', 'pes'], sapatilha: ['Sapatilha', 'pes'], scarpin: ['Scarpin', 'pes'], mule: ['Mule de salto', 'pes'], sandalia: ['Sandália', 'pes'], sandaliasalto: ['Sandália de salto', 'pes'], bota: ['Bota curta', 'pes'], botalonga: ['Bota longa', 'pes'], plataforma: ['Bota plataforma', 'pes'],
-  oculos: ['Óculos', 'extra'], bone: ['Boné', 'extra'], chapeu: ['Chapéu', 'extra'], bolsa: ['Bolsa', 'extra'], colar: ['Colar', 'extra'], brincos: ['Brincos', 'extra'], cinto: ['Cinto', 'extra'], cachecol: ['Cachecol', 'extra'], presilha: ['Presilhas', 'extra'],
+  oculos: ['Óculos', 'extra'], bone: ['Boné', 'extra'], chapeu: ['Chapéu', 'extra'], bolsa: ['Bolsa', 'extra'], colar: ['Colar', 'extra'], brincos: ['Brincos', 'extra'], cinto: ['Cinto', 'extra'], cachecol: ['Cachecol', 'extra'], presilha: ['Presilhas', 'extra'], meia: ['Meia-calça', 'extra'],
 };
 for (const k in TIPOS) TIPOS[k] = { n: TIPOS[k][0], g: TIPOS[k][1] };
 export const GRUPOS = { cima: 'Blusas', baixo: 'Calças e saias', inteiro: 'Vestidos', sobre: 'Casacos', pes: 'Sapatos', extra: 'Acessórios' };
@@ -154,19 +154,40 @@ function extra(C, p, u, a) {
 }
 
 // ---------- colagem: foto recortada, no lugar certo do corpo
+/** foto com medidas próprias (enc): c = quanto da largura é corpo, m = centro do corpo, f = altura da barra */
+function caixaFoto(C, p) {
+  const g = TIPOS[p.tipo].g, e = p.enc; if (!e || !(e.c > 0)) { const [x, y, w] = encaixe(C, p); return [x, y, w, w * (p.prop || 1) * (p.tipo === 'bone' ? .78 : 1)]; }
+  const alvo = { cima: C.bu * 2 + 15, sobre: C.bu * 2 + 34, inteiro: C.bu * 2 + 15, baixo: C.hi * 2 + 13 }[g] || 150, sem = ['alcinha', 'regata'].includes(p.tipo), topo = e.t || (g === 'baixo' ? 612 : p.tipo === 'tomara' ? 436 : ['gola', 'casaco'].includes(p.tipo) ? 362 : sem || g === 'inteiro' ? 388 : 374), W = alvo / e.c;
+  return [(.5 - (e.m || .5)) * W, topo, W, (e.f || 700) - topo];
+}
 export function encaixe(C, p) {   // caixa onde a foto cabe: [x centro, y topo, largura]
   const t = p.tipo, f = forma(p), L = { cima: [0, f.gola === 'alcinha' || f.gola === 'tomara' ? 398 : 380, (C.bu + 10) * 2 * (f.manga === 'longa' ? 1.55 : f.manga === 'curta' ? 1.42 : 1.02)], baixo: [0, 620, (f.saia ? C.hi * 2 + 24 + Math.max(0, f.saia[1]) * 1.6 : C.hi * 2 + 18 + (f.perna?.[2] || 0) * .6)], inteiro: [0, 384, (C.hi + 20) * 2 + Math.max(0, f.saia?.[1] || 0) * 1.7], sobre: [0, 376, (C.bu + 26) * 2 * 1.55], pes: [0, 1165, 132] }[TIPOS[t].g];
-  return L || { oculos: [0, 180, 186], bone: [0, 4, 236], chapeu: [0, -14, 340], colar: [0, 384, 92], brincos: [0, 240, 232], cinto: [0, 616, C.t(630) * 2 + 16], cachecol: [0, 344, 120], presilha: [0, 84, 210], bolsa: [-(C.sh + 54), 690, 150] }[t];
+  return L || { oculos: [0, 180, 186], bone: [0, -26, 226], chapeu: [0, -14, 340], colar: [0, 384, 92], brincos: [0, 240, 232], cinto: [0, 616, C.t(630) * 2 + 16], cachecol: [0, 344, 120], presilha: [0, 84, 210], bolsa: [-(C.sh + 54), 690, 150] }[t];
 }
-function foto(C, p) { const [x, y, w] = encaixe(C, p), aj = p.aj || {}, k = (aj.k || 1), W = w * k, H = W * (p.prop || 1) * (aj.h || 1), X = x + (aj.x || 0), Y = y + (aj.y || 0); return `<image href="${String(p.recorte).replace(/[&<>"]/g, '')}" x="${f1(X - W / 2)}" y="${f1(Y)}" width="${f1(W)}" height="${f1(H)}" preserveAspectRatio="none" transform="rotate(${f1(aj.r || 0)} ${f1(X)} ${f1(Y + H / 2)})"/>`; }
+function foto(C, p) {
+  const [x, y, w, h] = caixaFoto(C, p), aj = p.aj || {}, k = aj.k || 1, W = w * k, H = h * k * (aj.h || 1), X = x + (aj.x || 0), Y = y + (aj.y || 0), src = String(p.recorte).replace(/[&<>"]/g, '');
+  if (TIPOS[p.tipo].g === 'pes') {   // sapato fotografado de lado vira par, um para cada pé
+    const alta = p.tipo === 'botalonga' || p.tipo === 'bota', hh = alta ? 300 * k * (aj.h || 1) : 0, chao = 1268 + (aj.y || 0);
+    if (!p.um) { const ww = alta ? hh / (p.prop || 1) : 150 * k, h2 = alta ? hh : ww * (p.prop || 1) * (aj.h || 1); return `<image href="${src}" x="${f1(aj.x - ww / 2 || -ww / 2)}" y="${f1(chao - h2)}" width="${f1(ww)}" height="${f1(h2)}" preserveAspectRatio="none"/>`; }
+    const ww = alta ? hh / (p.prop || 1) * (p.prop < 1.7 ? .72 : .84) : 120 * k, h1 = alta ? hh : ww * (p.prop || 1) * 1.08 * (aj.h || 1), dentro = alta ? 37 - .36 * ww : 4; return [1, -1].map(s => `<image href="${src}" x="${f1(dentro + (aj.x || 0))}" y="${f1(chao - h1)}" width="${f1(ww)}" height="${f1(h1)}" preserveAspectRatio="none" transform="scale(${s * (p.esq ? -1 : 1)} 1)${p.esq ? ` translate(${f1(-ww - 2 * dentro)} 0)` : ''}"/>`).join('');
+  }
+  return `<image href="${src}" x="${f1(X - W / 2)}" y="${f1(Y)}" width="${f1(W)}" height="${f1(H)}" preserveAspectRatio="none" transform="rotate(${f1(aj.r || 0)} ${f1(X)} ${f1(Y + H / 2)})"/>`;
+}
 
 /** devolve camadas: { pes, baixo, cima, mangas, sobre, mangasSobre, pescoco, cintura, rosto, topo, mao } com <g data-peca> em cada uma */
 export function desenhar(C, look, u, a = {}) {
   const K = {}, add = (k, id, s) => { if (s) K[k] = (K[k] || '') + `<g data-peca="${id}">${s}</g>`; }, g = k => look.filter(p => TIPOS[p.tipo]?.g === k), cintura = 628;
   const bx = g('baixo')[0], cm = g('cima')[0];
+  /** corta da foto a manga do braço que está em pose (o desenho assume) e a alça que escaparia do casaco */
+  const aparar = (s, id) => {
+    const p = look.find(q => String(q.id).replace(/[^\w-]/g, '') === id), meia = C.bu + (TIPOS[p.tipo].g === 'sobre' ? 22 : 12), pose = d => p.ml && C.bracos.some(B => B.s === d && B.tipo !== 'natural'), e = pose(-1) ? -meia : -500, d = pose(1) ? meia : 500, y = ['regata', 'alcinha'].includes(p.tipo) && g('sobre')[0]?.recorte ? 418 : -200;
+    return e > -500 || d < 500 || y > 0 ? `<clipPath id="${u}ap${id}"><rect x="${f1(e)}" y="${y}" width="${f1(d - e)}" height="1700"/></clipPath><g clip-path="url(#${u}ap${id})">${s}</g>` : s;
+  };
   for (const p of look) {
     const t = TIPOS[p.tipo]; if (!t) continue; const id = String(p.id).replace(/[^\w-]/g, ''), q = { ...p, tec: p.tec || P0[p.tipo]?.tec }, f = forma(p);
-    if (p.recorte) { add({ cima: 'cima', baixo: 'baixo', inteiro: 'inteiro', sobre: 'sobre', pes: 'pes', extra: { oculos: 'rosto', brincos: 'rosto', bone: 'topo', chapeu: 'topo', presilha: 'topo', colar: 'pescoco', cachecol: 'pescoco', cinto: 'cintura', bolsa: 'mao' }[p.tipo] }[t.g], id, foto(C, p)); continue; }
+    if (p.tipo === 'meia') { add('meia', id, `<g opacity="${p.cor > '#9' ? .9 : .82}">${calca(C, { ...q, tipo: 'legging' }, P0.legging, u, cintura)}</g>`); continue; }
+    if (p.recorte) { if (p.ml) { const m = cima(C, { ...q, estampa: '' }, { ...f, manga: 'longa' }, u).mangas, s = t.g === 'sobre'; C.bracos.forEach((B, i) => B.tipo === 'natural' ? add(s ? 'sobre' : 'cima', id, `<clipPath id="${u}mc${i}${id}"><rect x="-400" y="436" width="800" height="700"/></clipPath><g clip-path="url(#${u}mc${i}${id})">${m[i]}</g>`) : add(s ? 'mangasSobre' : 'mangas', id, m[i])); }   // manga comprida: o desenho por baixo acompanha o braço em qualquer pose
+      add({ cima: 'cima', baixo: 'baixo', inteiro: 'inteiro', sobre: 'sobre', pes: ['botalonga', 'plataforma'].includes(p.tipo) ? 'botas' : 'pes', extra: { oculos: 'rosto', brincos: 'rosto', bone: 'topo', chapeu: 'topo', presilha: 'topo', colar: 'pescoco', cachecol: 'pescoco', cinto: 'cintura', bolsa: 'mao' }[p.tipo] }[t.g], id, aparar(foto(C, p), id)); continue; }
     if (t.g === 'cima') { const r = cima(C, q, f, u); add('cima', id, r.corpo); add('mangas', id, r.mangas.join('')); }
     if (t.g === 'sobre') { const r = cima(C, q, f, u); add('sobre', id, r.corpo); add('mangasSobre', id, r.mangas.join('')); }
     if (t.g === 'baixo') add('baixo', id, f.saia ? saia(C, q, f, u, cintura) : calca(C, q, f, u, cintura));
@@ -174,6 +195,6 @@ export function desenhar(C, look, u, a = {}) {
     if (t.g === 'pes') add(['botalonga', 'plataforma'].includes(p.tipo) ? 'botas' : 'pes', id, sapato(C, q, u));
     if (t.g === 'extra') for (const [k, s] of Object.entries(extra(C, q, u, a))) add(k, id, s);
   }
-  const justa = !bx || ['skinny', 'legging', 'capri', 'shorts', 'bermuda'].includes(bx.tipo) || TIPOS[bx.tipo] && P0[bx.tipo]?.saia, dentro = cm?.dentro || cm && ['tomara', 'body'].includes(cm.tipo) && 0;
-  return { ...K, abaixo: (justa ? '' : K.botas || '') + (K.pes || ''), meio: (dentro ? (K.cima || '') + (K.baixo || '') : (K.baixo || '') + (justa ? K.botas || '' : '') + (K.cima || '')) + (dentro && justa ? K.botas || '' : '') + (K.inteiro || '') };
+  const justa = !bx || ['skinny', 'legging', 'capri', 'shorts', 'bermuda'].includes(bx.tipo) || P0[bx.tipo]?.saia && !(bx.recorte && bx.enc?.f > 950), dentro = cm?.dentro || cm && ['tomara', 'body'].includes(cm.tipo) && 0;
+  return { ...K, abaixo: (K.meia || '') + (justa ? '' : K.botas || '') + (K.pes || ''), meio: (dentro ? (K.cima || '') + (K.baixo || '') : (K.baixo || '') + (justa ? K.botas || '' : '') + (K.cima || '')) + (dentro && justa ? K.botas || '' : '') + (K.inteiro || '') };
 }
