@@ -169,7 +169,8 @@ function foto(C, p) {
   if (TIPOS[p.tipo].g === 'pes') {   // sapato fotografado de lado vira par, um para cada pé
     const alta = p.tipo === 'botalonga' || p.tipo === 'bota', hh = alta ? 300 * k * (aj.h || 1) : 0, chao = 1268 + (aj.y || 0);
     if (!p.um) { const ww = alta ? hh / (p.prop || 1) : 150 * k, h2 = alta ? hh : ww * (p.prop || 1) * (aj.h || 1); return `<image href="${src}" x="${f1(aj.x - ww / 2 || -ww / 2)}" y="${f1(chao - h2)}" width="${f1(ww)}" height="${f1(h2)}" preserveAspectRatio="none"/>`; }
-    const ww = alta ? hh / (p.prop || 1) * (p.prop < 1.7 ? .72 : .84) : 120 * k, h1 = alta ? hh : ww * (p.prop || 1) * 1.08 * (aj.h || 1), dentro = alta ? 37 - .36 * ww : 4; return [1, -1].map(s => `<image href="${src}" x="${f1(dentro + (aj.x || 0))}" y="${f1(chao - h1)}" width="${f1(ww)}" height="${f1(h1)}" preserveAspectRatio="none" transform="scale(${s * (p.esq ? -1 : 1)} 1)${p.esq ? ` translate(${f1(-ww - 2 * dentro)} 0)` : ''}"/>`).join('');
+    const ww = alta ? hh / (p.prop || 1) * (p.prop < 1.45 ? .6 : p.prop < 1.7 ? .72 : .84) : 120 * k, h1 = alta ? hh : ww * (p.prop || 1) * 1.08 * (aj.h || 1), dentro = alta ? 39 - (p.ab || .29) * ww : 33 - (p.ab || .23) * ww;   // ab: onde a perna entra, contando do calcanhar
+     return [1, -1].map(s => `<image href="${src}" x="${f1(dentro + (aj.x || 0))}" y="${f1(chao - h1)}" width="${f1(ww)}" height="${f1(h1)}" preserveAspectRatio="none" transform="scale(${s * (p.esq ? -1 : 1)} 1)${p.esq ? ` translate(${f1(-ww - 2 * dentro)} 0)` : ''}"/>`).join('');
   }
   return `<image href="${src}" x="${f1(X - W / 2)}" y="${f1(Y)}" width="${f1(W)}" height="${f1(H)}" preserveAspectRatio="none" transform="rotate(${f1(aj.r || 0)} ${f1(X)} ${f1(Y + H / 2)})"/>`;
 }
@@ -180,13 +181,18 @@ export function desenhar(C, look, u, a = {}) {
   const bx = g('baixo')[0], cm = g('cima')[0];
   /** corta da foto a manga do braço que está em pose (o desenho assume) e a alça que escaparia do casaco */
   const aparar = (s, id) => {
-    const p = look.find(q => String(q.id).replace(/[^\w-]/g, '') === id), meia = C.bu + (TIPOS[p.tipo].g === 'sobre' ? 22 : 12), pose = d => p.ml && C.bracos.some(B => B.s === d && B.tipo !== 'natural'), e = pose(-1) ? -meia : -500, d = pose(1) ? meia : 500, y = ['regata', 'alcinha'].includes(p.tipo) && g('sobre')[0]?.recorte ? 418 : -200;
+    const p = look.find(q => String(q.id).replace(/[^\w-]/g, '') === id), meia = C.bu + (TIPOS[p.tipo].g === 'sobre' ? 22 : 12), pose = d => (p.ml || p.mc) && C.bracos.some(B => B.s === d && B.tipo !== 'natural'), e = pose(-1) ? -meia : -500, d = pose(1) ? meia : 500, y = ['regata', 'alcinha'].includes(p.tipo) && g('sobre')[0]?.recorte ? 418 : -200;
+    if (p.lat && (e > -500 || d < 500)) {   // lat: contorno do tronco medido na própria peça
+      const T = (C.bu * 2 + (TIPOS[p.tipo].g === 'sobre' ? 34 : 15)), L = (v, k) => [-200, ...v].map((x, i) => `${f1(k * (i ? x : v[0]) * T)},${i ? 392 + (i - 1) * 16 : -200}`), E = e > -500 ? [...L(p.lat.e, -1), `${f1(-p.lat.e.at(-1) * T)},1700`] : ['-500,-200', '-500,1700'], D = d < 500 ? [...L(p.lat.d, 1), `${f1(p.lat.d.at(-1) * T)},1700`] : ['500,-200', '500,1700'];
+      return `<clipPath id="${u}ap${id}"><path d="M${E.join('L')}L${D.reverse().join('L')}Z"/></clipPath><g clip-path="url(#${u}ap${id})">${s}</g>`;
+    }
     return e > -500 || d < 500 || y > 0 ? `<clipPath id="${u}ap${id}"><rect x="${f1(e)}" y="${y}" width="${f1(d - e)}" height="1700"/></clipPath><g clip-path="url(#${u}ap${id})">${s}</g>` : s;
   };
+  K.longa = look.some(p => p.recorte ? p.ml : ['cima', 'inteiro', 'sobre'].includes(TIPOS[p.tipo]?.g) && forma(p).manga === 'longa');
   for (const p of look) {
     const t = TIPOS[p.tipo]; if (!t) continue; const id = String(p.id).replace(/[^\w-]/g, ''), q = { ...p, tec: p.tec || P0[p.tipo]?.tec }, f = forma(p);
     if (p.tipo === 'meia') { add('meia', id, `<g opacity="${p.cor > '#9' ? .9 : .82}">${calca(C, { ...q, tipo: 'legging' }, P0.legging, u, cintura)}</g>`); continue; }
-    if (p.recorte) { if (p.ml) { const m = cima(C, { ...q, estampa: '' }, { ...f, manga: 'longa' }, u).mangas, s = t.g === 'sobre'; C.bracos.forEach((B, i) => B.tipo === 'natural' ? add(s ? 'sobre' : 'cima', id, `<clipPath id="${u}mc${i}${id}"><rect x="-400" y="436" width="800" height="700"/></clipPath><g clip-path="url(#${u}mc${i}${id})">${m[i]}</g>`) : add(s ? 'mangasSobre' : 'mangas', id, m[i])); }   // manga comprida: o desenho por baixo acompanha o braço em qualquer pose
+    if (p.recorte) { if (p.ml || p.mc) { const m = cima(C, { ...q, estampa: '' }, { ...f, manga: p.ml ? 'longa' : 'curta' }, u).mangas; C.bracos.forEach((B, i) => { if (B.tipo !== 'natural') add(t.g === 'sobre' ? 'mangasSobre' : 'mangas', id, m[i]); }); }   // a foto já acompanha o braço solto; nas outras poses a manga é desenhada
       add({ cima: 'cima', baixo: 'baixo', inteiro: 'inteiro', sobre: 'sobre', pes: ['botalonga', 'plataforma'].includes(p.tipo) ? 'botas' : 'pes', extra: { oculos: 'rosto', brincos: 'rosto', bone: 'topo', chapeu: 'topo', presilha: 'topo', colar: 'pescoco', cachecol: 'pescoco', cinto: 'cintura', bolsa: 'mao' }[p.tipo] }[t.g], id, aparar(foto(C, p), id)); continue; }
     if (t.g === 'cima') { const r = cima(C, q, f, u); add('cima', id, r.corpo); add('mangas', id, r.mangas.join('')); }
     if (t.g === 'sobre') { const r = cima(C, q, f, u); add('sobre', id, r.corpo); add('mangasSobre', id, r.mangas.join('')); }
